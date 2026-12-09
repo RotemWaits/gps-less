@@ -19,7 +19,8 @@ self.addEventListener('activate', e => e.waitUntil(
 const ownFile = async req => {
   const cache = await caches.open(CACHE);
   const key = req.mode === 'navigate' ? './' : req;
-  const network = fetch(req).then(res => {
+  // no-cache: always ask the server if the file changed (GitHub Pages lets browsers keep a copy for 10 minutes)
+  const network = fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' }).then(res => {
     if (res.ok && !res.redirected) cache.put(key, res.clone());
     return res;
   });
