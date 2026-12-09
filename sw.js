@@ -1,0 +1,42 @@
+// Lets the page, the traffic lights and the map library load without internet.
+// Map tiles, search and routing are not cached: they need a connection.
+const CACHE = 'gpsless-v1';
+const LIBS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
+  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
+];
+const OWN = ['./', 'signals.js'];
+
+self.addEventListener('install', e => e.waitUntil(
+  caches.open(CACHE).then(c => c.addAll(OWN.concat(LIBS))).then(() => self.skipWaiting())));
+
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim())));
+
+// Our own files: the network first, so a new version always arrives; the saved copy only if the
+// network fails or takes more than 5 seconds.
+const ownFile = async req => {
+  const cache = await caches.open(CACHE);
+  const key = req.mode === 'navigate' ? './' : req;
+  const network = fetch(req).then(res => {
+    if (res.ok && !res.redirected) cache.put(key, res.clone());
+    return res;
+  });
+  const slow = new Promise((_, reject) => setTimeout(reject, 5000));
+  try {
+    const res = await Promise.race([network, slow]);
+    if (res.status < 500) return res;
+  } catch (e) { /* offline or too slow */ }
+  return (await cache.match(key, { ignoreSearch: true })) || network;
+};
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  if (LIBS.includes(req.url)) {
+    e.respondWith(caches.match(req.url).then(hit => hit || fetch(req)));
+  } else if (new URL(req.url).origin === self.location.origin) {
+    e.respondWith(ownFile(req));
+  }
+});
