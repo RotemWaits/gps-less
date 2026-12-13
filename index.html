@@ -38,6 +38,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #2b8a5a;outline-offse
 .sub{font-size:13px;margin-top:3px;display:flex;gap:12px;white-space:nowrap}
 .sub span:empty{display:none}
 #nxt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#sign.wait #nxt{display:none}
 .bar{height:4px;background:rgba(255,255,255,.3);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff}
 .pulse{animation:p 1s infinite}@keyframes p{50%{opacity:.5}}
 @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
@@ -66,6 +67,7 @@ h1{font-size:19px;margin:0 0 8px}
 #drive button{background:var(--paper);color:var(--asphalt);border:2px solid var(--asphalt);border-radius:10px;min-height:56px;font-size:17px;font-weight:700;padding:0 10px}
 #drive button.big{background:var(--sgreen);border-color:var(--sgreen);color:#fff;font-size:21px;min-height:68px;flex:none}
 #drive button.on{outline:3px solid var(--sgreen)}
+#drive .side button#backTurn.on{background:var(--sgreen);border-color:var(--sgreen);color:#fff;outline:0;font-size:18px;min-width:118px}
 #drive button.red{color:var(--sred);border-color:var(--sred)}
 /* floating over the map, just above the panel */
 .float{position:absolute;bottom:calc(100% + 10px);inset-inline:10px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
@@ -586,14 +588,15 @@ const confirmTurn=()=>{if(!RT)return;const p=S.i>0?RT.M[S.i-1]:null,n=RT.M[S.i];
  if(S.i>=RT.M.length){S.run=false;say('הגעת ליעד')}else sayNext();render()};
 const canGoBack=()=>!!RT&&S.hold!=='turn'&&S.i>0&&S.pos-RT.M[S.i-1].at<=400;
 const backTurn=()=>{if(!canGoBack())return;S.i--;S.pos=RT.M[S.i].at;S.anchor=S.pos;S.nudged=true;S.hold='turn';S.a1=S.a2=S.a0=true;autoV();store.set('prog',{i:S.i,pos:S.pos});render()};
-$('backTurn').addEventListener('click',backTurn);
+/* one button, two steps: take the turn back, then say it was taken */
+$('backTurn').addEventListener('click',()=>{if(S.hold==='turn')confirmTurn();else backTurn()});
 const nudge=d=>{if(!RT||S.i>=RT.M.length)return;const lo=S.i?RT.M[S.i-1].at:0;S.pos=Math.max(lo,Math.min(RT.M[S.i].at,S.pos+d));S.nudged=true;if(d<0)S.a0=false;render()};
 $('tlBtn').addEventListener('click',()=>{if(!RT||S.hold==='turn')return;if(S.hold){S.hold=false;render();return}
  const lim=S.i<RT.M.length?RT.M[S.i].at:RT.total;let best=null;
  (RT.TL||[]).forEach(t=>{const d=Math.abs(t.at-S.pos);if(t.at<=lim+5&&d<=150&&(!best||d<best.d))best={d,at:t.at}});
  if(best){S.pos=Math.min(lim,best.at);S.anchor=S.pos;S.nudged=true}
  S.hold='tl';render()});
-$('halt').addEventListener('click',()=>{if(S.hold==='turn'){confirmTurn();return}if(S.v>0){S.haltV=S.v;S.haltManual=S.manual;setV(0);S.manual=true}else{S.manual=!!S.haltManual;setV(S.haltV||35);autoV()}render()});
+$('halt').addEventListener('click',()=>{if(S.v>0){S.haltV=S.v;S.haltManual=S.manual;setV(0);S.manual=true}else{S.manual=!!S.haltManual;setV(S.haltV||35);autoV()}render()});
 $('moreBtn').addEventListener('click',()=>$('more').classList.remove('hidden'));
 $('more').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!(b.id==='stopNav'&&stopAsk))$('more').classList.add('hidden')});
 $('pauseBtn').addEventListener('click',()=>{if(S.run)$('run').click()});
@@ -783,20 +786,19 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  followCam();
  $('sv').textContent=Math.round(S.run&&!G.live&&!S.hold?speedNow():S.v);
  $('run').textContent=S.pos>0?'המשך':'התחל';$('drive').classList.toggle('paused',!S.run);
- /* while held before a turn (after 'not passed yet'), this is the button that says it was taken */
- $('halt').textContent=S.hold==='turn'?'פניתי':S.v===0&&S.haltV?'ממשיך':'עצרתי';
+ $('halt').textContent=S.v===0&&S.haltV?'ממשיך':'עצרתי';
  $('tTrav').textContent=fmtKm(S.pos);$('tLeft').textContent=fmtKm(RT.total-S.pos);$('tMin').textContent=Math.round(etaSec()/60)+" דק'";$('tK').textContent=Math.round(S.k*100)+'%';
  $('tEta').textContent=S.i>=n?'—':new Date(Date.now()+etaSec()*1000).toTimeString().slice(0,5);
  $('tlBtn').textContent=S.hold==='tl'?'עברתי את הרמזור, ממשיך':'עוד לא עברתי את הרמזור';$('tlBtn').classList.toggle('on',S.hold==='tl');
  /* shown only while a turn can still be taken back */
- $('backTurn').classList.toggle('hidden',!canGoBack());
+ {const held=S.hold==='turn';$('backTurn').classList.toggle('hidden',!held&&!canGoBack());$('backTurn').classList.toggle('on',held);$('backTurn').textContent=held?'עברתי':'לא עברתי את הפנייה'}
  {const j=RT.TL?RT.TL.findIndex(t=>t.at>S.pos+5):-1;$('tln').textContent=j>=0&&S.i<n&&RT.TL[j].at<=RT.M[S.i].at?'רמזור בעוד '+fmtKm(RT.TL[j].at-S.pos):''}
  if(S.i>=n){sg.className='done';$('arr').innerHTML=svg('dest');$('dist').innerHTML='✓';$('ins').textContent='הגעת ליעד';$('secs').textContent=$('unc').textContent=$('nxt').textContent='';$('segbar').style.width='100%';$('fixPos').classList.add('hidden');return}
  const m=RT.M[S.i],rem=m.at-S.pos,st=S.i?RT.M[S.i-1].at:0,eff=S.v/3.6*(G.live?1:S.k);
  $('arr').innerHTML=svg(m.kind);$('ins').textContent=m.text;$('nxt').textContent=RT.M[S.i+1]?'אחריה: '+RT.M[S.i+1].text:'';
  $('segbar').style.width=Math.min(100,(S.pos-st)/Math.max(1,m.at-st)*100)+'%';
  const unc=Math.round(((S.pos-(S.anchor??S.sync))*(S.cal?0.08:0.15)+15)/10)*10;
- if(rem<=0.5){sg.className='wait';$('dist').innerHTML='<span class="pulse">כאן</span>';$('secs').textContent='ממתין לפנייה, לחץ "פניתי" אחרי שפנית'}
+ if(rem<=0.5){sg.className='wait';$('dist').innerHTML='<span class="pulse">כאן</span>';$('secs').textContent='לחץ "עברתי" אחרי שפנית'}
  else{sg.className='';const f=fmtKm(rem).split(' ');$('dist').innerHTML=`${esc(f[0])}<small>${esc(f.slice(1).join(' '))}</small>`;
   $('secs').textContent=S.hold==='off'?'מחוץ למסלול, מחשב מחדש':S.hold?'ממתין לפני רמזור':eff>0?'בעוד ~'+(rem/eff<90?Math.round(rem/eff)+' שנ\'':Math.round(rem/eff/60)+' דק\''):'עומד';}
  /* offered once the estimate has drifted enough to be worth correcting; always in "more" */
