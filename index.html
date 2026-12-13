@@ -21,21 +21,24 @@ button:focus-visible,input:focus-visible{outline:3px solid #2b8a5a;outline-offse
 :root{--asphalt:#1E2428;--concrete:#E6E8E4;--paper:#FBFCFA;--sgreen:#00683C;--syellow:#F5C400;--sblue:#1658A8;--sred:#C4262E}
 #sign,#sheet.drive{font-family:'IBM Plex Sans Hebrew',Heebo,sans-serif;font-variant-numeric:tabular-nums}
 #sign{position:fixed;top:0;inset-inline:0;z-index:500;max-width:560px;margin-inline:auto;background:var(--concrete);padding-bottom:8px}
-.state{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;background:var(--syellow);color:var(--asphalt);font-weight:700;font-size:15px}
+.state{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 5px) 14px 5px;background:var(--syellow);color:var(--asphalt);font-weight:700;font-size:15px}
 .state.live{background:var(--sblue);color:#fff}.state.blk{background:var(--sred);color:#fff}
-.state .gb{display:block;font-weight:500;font-size:12px}
+.state .gb{display:inline;font-weight:500;font-size:13px;margin-inline-start:8px}
 #unc{white-space:nowrap}
 .state.live .gb{display:none}
-.turn{margin:8px 8px 0;background:var(--sgreen);color:#fff;border-radius:12px;padding:10px 14px;box-shadow:inset 0 0 0 3px var(--sgreen),inset 0 0 0 5px #fff,0 6px 18px rgba(0,0,0,.25)}
+.turn{margin:6px 6px 0;background:var(--sgreen);color:#fff;border-radius:12px;padding:9px 14px 8px;box-shadow:inset 0 0 0 3px var(--sgreen),inset 0 0 0 5px #fff,0 6px 18px rgba(0,0,0,.25)}
 #sign.wait .turn{background:#7a5f00;box-shadow:inset 0 0 0 3px #7a5f00,inset 0 0 0 5px #fff}
 #sign.done .turn{background:var(--sblue);box-shadow:inset 0 0 0 3px var(--sblue),inset 0 0 0 5px #fff}
-.srow{display:flex;gap:12px;align-items:center;justify-content:space-between}
-.arr{flex:none;width:70px;height:70px}.arr svg{width:100%;height:100%}
-.dist{font:400 52px/1 'Secular One',sans-serif;white-space:nowrap}
-.dist small{font-size:21px;margin-inline-start:4px}
-.ins{font:400 21px/1.25 'Secular One',sans-serif}
-.sub{font-size:13px;margin-top:4px;display:flex;gap:4px 12px;flex-wrap:wrap}
-.bar{height:5px;background:rgba(255,255,255,.3);border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff}
+.srow{display:flex;gap:10px;align-items:center}
+.where{flex:1;display:flex;align-items:center;gap:10px}
+.arr{flex:none;width:46px;height:46px}.arr svg{width:100%;height:100%}
+.dist{font:400 36px/1 'Secular One',sans-serif;white-space:nowrap}
+.dist small{font-size:17px;margin-inline-start:2px}
+.ins{font:400 18px/1.2 'Secular One',sans-serif;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sub{font-size:13px;margin-top:3px;display:flex;gap:12px;white-space:nowrap}
+.sub span:empty{display:none}
+#nxt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bar{height:4px;background:rgba(255,255,255,.3);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff}
 .pulse{animation:p 1s infinite}@keyframes p{50%{opacity:.5}}
 @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
 
@@ -81,16 +84,17 @@ h1{font-size:19px;margin:0 0 8px}
 #halo{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--syellow);background:rgba(245,196,0,.25)}
 #navlay.live #halo{display:none}
 #attr{position:absolute;right:4px;font-size:10px;background:rgba(255,255,255,.75);color:#333;padding:0 5px;border-radius:4px}
-.spd{display:flex;gap:6px;align-items:center;direction:ltr}
-#drive .spd button{width:52px;min-height:52px;border-radius:50%;font-size:26px;padding:0}
-.sv{width:80px;height:80px;border-radius:50%;background:var(--paper);border:5px solid var(--asphalt);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:28px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.3)}
-.sv small{font-size:11px;font-weight:500;margin-top:2px}
+.spd{display:flex;flex-direction:column-reverse;gap:6px;align-items:center}
+#drive .spd button{width:48px;min-height:48px;border-radius:50%;font-size:26px;padding:0}
+.side{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#drive .side button{min-height:48px;border-radius:24px;padding:4px 12px;font-size:15px;font-weight:700;max-width:118px;line-height:1.2}
+.sv{width:72px;height:72px;border-radius:50%;background:var(--paper);border:5px solid var(--asphalt);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:28px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+.sv small{font-size:12px;font-weight:500;margin-top:2px}
 .pre{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #drive .pre button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:500;line-height:1.15;padding:0}
 #drive .pre b{font-size:22px}
 #drive .pre button.sel{background:var(--asphalt);color:#fff}
 .row2{display:flex;gap:8px}.row2 button{flex:1}
-#drive #backTurn,#drive #fixPos{min-height:44px;font-size:15px;font-weight:500}
 #aim{position:fixed;inset:0;z-index:660;pointer-events:none;font-family:'IBM Plex Sans Hebrew',Heebo,sans-serif}
 #aim svg{position:absolute;left:50%;top:50%;width:46px;height:56px;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
 #aim .aimbar{position:absolute;bottom:0;inset-inline:0;max-width:560px;margin-inline:auto;pointer-events:auto;background:#FBFCFA;color:#1E2428;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.3);padding:14px 12px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap}
@@ -111,10 +115,9 @@ h1{font-size:19px;margin:0 0 8px}
 .stats{display:flex;gap:16px;font-size:14px}
 /* trusted GPS: the manual corrections are hidden (blocked road, off route, pause and stop stay) */
 .gpsonly{display:none}
-#drive.gpsauto .pre,#drive.gpsauto #halt,#drive.gpsauto #m100,#drive.gpsauto #p100,#drive.gpsauto #backTurn,#drive.gpsauto #tlBtn{display:none}
+#drive.gpsauto .pre,#drive.gpsauto #halt,#drive.gpsauto #m100,#drive.gpsauto #p100,#drive.gpsauto #backTurn,#drive.gpsauto #fixPos,#drive.gpsauto #fixMore,#drive.gpsauto #tlBtn{display:none}
 #drive.gpsauto button.gpsonly{display:block}
 #drive.gpsauto .spd button{display:none}
-#drive.gpsauto .row2.manual{display:none}
 #drive:not(.paused) #run{display:none}
 #fix,#off{position:fixed;z-index:600;inset-inline:8px;bottom:calc(50vh);max-width:420px;margin-inline:auto;background:var(--bg);border-radius:14px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #fix span,#off span{flex:1 1 160px;font-weight:600}
@@ -134,7 +137,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
  <div class="state" id="state"><div><span id="stTitle">מיקום משוער</span><span class="gb off" id="gpsb">GPS כבוי</span></div><span id="unc"></span></div>
  <div class="turn">
   <div class="srow">
-   <div><div class="dist" id="dist">—</div><div class="ins" id="ins"></div></div>
+   <div class="where"><div class="dist" id="dist">—</div><div class="ins" id="ins"></div></div>
    <div class="arr" id="arr"></div>
   </div>
   <div class="sub"><span id="secs"></span><span id="tln"></span><span id="nxt"></span></div>
@@ -188,10 +191,14 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
     <div class="sv" dir="rtl"><span id="sv">0</span><small id="svl">קמ"ש</small></div>
     <button class="manual" data-dv="5" aria-label="האץ">+</button>
    </div>
-   <div><button class="gpsonly red" id="blockQuick">כביש חסום</button><button id="recenter" class="hidden">חזרה לניווט</button></div>
+   <div class="side">
+    <button class="gpsonly red" id="blockQuick">כביש חסום</button>
+    <button id="recenter" class="hidden">חזרה לניווט</button>
+    <button class="manual hidden" id="backTurn">לא עברתי את הפנייה</button>
+    <button class="manual hidden" id="fixPos">תקן מיקום</button>
+   </div>
   </div>
   <div class="pre manual" id="pre" role="group" aria-label="מהירויות מוכנות"></div>
-  <div class="row2 manual"><button id="backTurn">לא עברתי את הפנייה</button><button id="fixPos">תקן מיקום</button></div>
   <button class="big" id="run">התחל</button>
   <div class="info">
    <button class="manual" id="halt">עצרתי</button>
@@ -203,6 +210,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
    <h2>מה קרה?</h2>
    <button id="tlBtn">עוד לא עברתי את הרמזור</button>
    <button class="red" id="blockBtn">הכביש חסום</button>
+   <button id="fixMore">תקן מיקום על המפה</button>
    <button id="reroute">אני לא על המסלול</button>
    <div class="row2"><button id="m100">100 מ' אחורה</button><button id="p100">100 מ' קדימה</button></div>
    <button id="pauseBtn">השהה ניווט</button>
@@ -563,7 +571,11 @@ const startDrive=()=>{startGps();$('more').classList.add('hidden');$('plan').cla
  if(!me)me=L.marker(posLL(S.pos).ll,{icon:meIcon,zIndexOffset:1000}).addTo(map);map.setView(posLL(S.pos).ll,16);setFollow($('oFollow').checked);render()};
 const unlock=()=>{wake();try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}};
 $('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.manual=false;S.i=0;S.pos=0;S.run=false;setV(0);resetSeg();store.set('prog',{i:0,pos:0});startDrive()});
-$('stopNav').addEventListener('click',()=>{endAim();setFollow(false);S.run=false;stopGps();gpsSet('off','');$('drive').classList.add('hidden');$('plan').classList.remove('hidden');$('sheet').classList.remove('drive');$('sign').classList.add('hidden');$('recenter').classList.add('hidden');me&&me.remove();me=null;store.set('prog',null);try{lock&&lock.release()}catch(e){}});
+/* one slip must not throw the drive away: the first tap asks, a second one within 4 seconds ends it */
+let stopAsk=null;
+const stopReset=()=>{clearTimeout(stopAsk);stopAsk=null;$('stopNav').textContent='סיים ניווט'};
+$('stopNav').addEventListener('click',()=>{if(!stopAsk){$('stopNav').textContent='לסיים את הניווט? הקש שוב';stopAsk=setTimeout(stopReset,4000);return}
+ stopReset();endAim();setFollow(false);S.run=false;stopGps();gpsSet('off','');$('drive').classList.add('hidden');$('plan').classList.remove('hidden');$('sheet').classList.remove('drive');$('sign').classList.add('hidden');$('recenter').classList.add('hidden');me&&me.remove();me=null;store.set('prog',null);try{lock&&lock.release()}catch(e){}});
 $('run').addEventListener('click',()=>{S.run=!S.run;S.userPaused=!S.run;S.last=0;if(S.run){unlock();if(S.v===0)autoV()}render()});
 /* turns are passed automatically; these two correct the estimate when it ran ahead */
 const sayNext=()=>{const n=RT.M[S.i];if(n)say(`הבא: בעוד ${spokenD(n.at-S.pos)}, ${n.text}`)};
@@ -583,7 +595,7 @@ $('tlBtn').addEventListener('click',()=>{if(!RT||S.hold==='turn')return;if(S.hol
  S.hold='tl';render()});
 $('halt').addEventListener('click',()=>{if(S.hold==='turn'){confirmTurn();return}if(S.v>0){S.haltV=S.v;S.haltManual=S.manual;setV(0);S.manual=true}else{S.manual=!!S.haltManual;setV(S.haltV||35);autoV()}render()});
 $('moreBtn').addEventListener('click',()=>$('more').classList.remove('hidden'));
-$('more').addEventListener('click',e=>{if(e.target.closest('button'))$('more').classList.add('hidden')});
+$('more').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!(b.id==='stopNav'&&stopAsk))$('more').classList.add('hidden')});
 $('pauseBtn').addEventListener('click',()=>{if(S.run)$('run').click()});
 $('blockQuick').addEventListener('click',()=>$('blockBtn').click());
 $('m100').addEventListener('click',()=>nudge(-100));$('p100').addEventListener('click',()=>nudge(100));
@@ -683,10 +695,12 @@ $('navlay').addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
  else{const d=l=>Math.hypot(l[0].x-l[1].x,l[0].y-l[1].y),d0=d(before),d1=d(now);if(d0>0&&d1>0)zoomMap(Math.log2(d1/d0));panMap(dx/now.length,dy/now.length)}
  placeCar()});
 for(const ev of['pointerup','pointercancel'])$('navlay').addEventListener(ev,e=>{fingers.delete(e.pointerId);endPress()});
+const FIX_UNC=60;
 const endAim=()=>{if(!F.aiming)return;F.aiming=false;$('aim').classList.add('hidden');S.followPause=0;setFollow($('oFollow').checked)};
 $('fixPos').addEventListener('click',()=>{if(!RT)return;F.aiming=true;offMode=false;$('fix').classList.add('hidden');hideOff();
  setFollow(false);map.setView(posLL(S.pos).ll,17,{animate:false});$('recenter').classList.add('hidden');S.followPause=Infinity;$('aim').classList.remove('hidden')});
 $('aimNo').addEventListener('click',endAim);
+$('fixMore').addEventListener('click',()=>$('fixPos').click());
 /* near the route: move along it. Elsewhere: a new route from that point */
 $('aimOk').addEventListener('click',async()=>{const c=map.getCenter(),ll=[c.lat,c.lng],n=nearestS(ll);endAim();
  if(n.d<30){if(n.s>S.sync)calibrate(n.s-S.sync);S.pos=n.s;S.i=RT.M.findIndex(m=>m.at>n.s+5);if(S.i<0)S.i=RT.M.length;resetSeg();render();return}
@@ -774,9 +788,10 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  $('tTrav').textContent=fmtKm(S.pos);$('tLeft').textContent=fmtKm(RT.total-S.pos);$('tMin').textContent=Math.round(etaSec()/60)+" דק'";$('tK').textContent=Math.round(S.k*100)+'%';
  $('tEta').textContent=S.i>=n?'—':new Date(Date.now()+etaSec()*1000).toTimeString().slice(0,5);
  $('tlBtn').textContent=S.hold==='tl'?'עברתי את הרמזור, ממשיך':'עוד לא עברתי את הרמזור';$('tlBtn').classList.toggle('on',S.hold==='tl');
- $('backTurn').disabled=!canGoBack();$('backTurn').style.opacity=canGoBack()?1:.45;$('backTurn').classList.toggle('on',S.hold==='turn');
+ /* shown only while a turn can still be taken back */
+ $('backTurn').classList.toggle('hidden',!canGoBack());
  {const j=RT.TL?RT.TL.findIndex(t=>t.at>S.pos+5):-1;$('tln').textContent=j>=0&&S.i<n&&RT.TL[j].at<=RT.M[S.i].at?'רמזור בעוד '+fmtKm(RT.TL[j].at-S.pos):''}
- if(S.i>=n){sg.className='done';$('arr').innerHTML=svg('dest');$('dist').innerHTML='✓';$('ins').textContent='הגעת ליעד';$('secs').textContent=$('unc').textContent=$('nxt').textContent='';$('segbar').style.width='100%';return}
+ if(S.i>=n){sg.className='done';$('arr').innerHTML=svg('dest');$('dist').innerHTML='✓';$('ins').textContent='הגעת ליעד';$('secs').textContent=$('unc').textContent=$('nxt').textContent='';$('segbar').style.width='100%';$('fixPos').classList.add('hidden');return}
  const m=RT.M[S.i],rem=m.at-S.pos,st=S.i?RT.M[S.i-1].at:0,eff=S.v/3.6*(G.live?1:S.k);
  $('arr').innerHTML=svg(m.kind);$('ins').textContent=m.text;$('nxt').textContent=RT.M[S.i+1]?'אחריה: '+RT.M[S.i+1].text:'';
  $('segbar').style.width=Math.min(100,(S.pos-st)/Math.max(1,m.at-st)*100)+'%';
@@ -784,6 +799,8 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  if(rem<=0.5){sg.className='wait';$('dist').innerHTML='<span class="pulse">כאן</span>';$('secs').textContent='ממתין לפנייה, לחץ "פניתי" אחרי שפנית'}
  else{sg.className='';const f=fmtKm(rem).split(' ');$('dist').innerHTML=`${esc(f[0])}<small>${esc(f.slice(1).join(' '))}</small>`;
   $('secs').textContent=S.hold==='off'?'מחוץ למסלול, מחשב מחדש':S.hold?'ממתין לפני רמזור':eff>0?'בעוד ~'+(rem/eff<90?Math.round(rem/eff)+' שנ\'':Math.round(rem/eff/60)+' דק\''):'עומד';}
+ /* offered once the estimate has drifted enough to be worth correcting; always in "more" */
+ $('fixPos').classList.toggle('hidden',unc<FIX_UNC);
  drawState(unc)};
 
 /* the band on top says how far to trust the position; the ring around the car is that uncertainty on the map */
