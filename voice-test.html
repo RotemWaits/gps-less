@@ -52,6 +52,7 @@ input[type=checkbox]{width:22px;height:22px}
  <strong>הפקודות:</strong> עברתי, לא עברתי, עצרתי, ממשיך
  <ol id="log"></ol>
  <div class="row"><button id="copy">העתק תוצאות</button></div>
+ <details><summary>יומן טכני</summary><ol id="diag" dir="ltr"></ol></details>
 </div>
 
 <script>
@@ -80,28 +81,36 @@ const add=(alts,conf)=>{const heard=alts[0]||'',cmd=alts.map(match).find(Boolean
 const say=()=>{try{const u=new SpeechSynthesisUtterance('בעוד מאה מטר, פנה ימינה');u.lang='he-IL';speechSynthesis.speak(u)}catch(e){}};
 const state=t=>{$('state').textContent=t};
 const paint=on=>{$('mic').classList.toggle('on',on);$('mic').textContent=on?'עצור האזנה':'התחל להאזין';if(!on)state('לא מאזין')};
-const drop=()=>{clearTimeout(again);clearTimeout(watch);if(rec){rec.onresult=rec.onerror=rec.onend=rec.onstart=null;try{rec.abort()}catch(e){}rec=null}};
-const stop=()=>{want=false;clearInterval(talkTimer);drop();paint(false)};
-/* One press keeps listening until it is pressed again. The browser ends each recognition by itself (and on
-   Android sometimes just goes quiet without saying so), so every ending starts a new one, and a watchdog
-   replaces one that has given no sign of life. */
-const listen=()=>{if(!want)return;drop();const R=window.SpeechRecognition||window.webkitSpeechRecognition,r=new R();rec=r;
+const stop=()=>{want=false;clearInterval(talkTimer);clearTimeout(again);clearTimeout(watch);ev('stop pressed');
+ /* ask it to finish and let it close; if it never reports the end, throw it away */
+ try{rec&&rec.stop()}catch(e){}setTimeout(()=>{if(!want&&active){ev('no end after stop');discard()}},2000);paint(false)};
+/* One press keeps listening until it is pressed again. The browser ends each recognition by itself, so every
+   ending starts a new round. A single recognition object is reused and is only started after it has ended:
+   on Android a second object started too early can stay silent. A watchdog replaces one that stops answering. */
+let active=false;const events=[],born=performance.now();
+const ev=t=>{const line=((performance.now()-born)/1000).toFixed(1)+' '+t;events.push(line);if(events.length>60)events.shift();
+ const li=document.createElement('li');li.textContent=line;$('diag').prepend(li);while($('diag').children.length>15)$('diag').lastChild.remove()};
+const alive=()=>{clearTimeout(watch);watch=setTimeout(()=>{if(!want)return;ev('stuck, replacing');results.push('ההאזנה נתקעה והופעלה מחדש');discard();restarts++;again=setTimeout(listen,600)},12000)};
+const discard=()=>{if(rec){rec.onstart=rec.onaudiostart=rec.onsoundstart=rec.onspeechstart=rec.onresult=rec.onnomatch=rec.onerror=rec.onend=null;try{rec.abort()}catch(e){}rec=null}active=false};
+const make=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition,r=new R();
  r.lang='he-IL';r.interimResults=true;r.maxAlternatives=4;r.continuous=false;
- const alive=()=>{clearTimeout(watch);watch=setTimeout(()=>{results.push('ההאזנה נתקעה והופעלה מחדש');next()},12000)};
- r.onstart=()=>{if(rec!==r)return;startedAt=performance.now();state('מקשיב, אפשר לדבר'+(restarts?` (הופעל מחדש ${restarts} פעמים)`:''));alive()};
- r.onresult=e=>{if(rec!==r)return;alive();for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];
-   if(x.isFinal)add([...x].map(a=>a.transcript.trim()),x[0].confidence);else $('heard').textContent=x[0].transcript}};
- r.onerror=e=>{if(rec!==r||e.error==='aborted'||e.error==='no-speech')return;note(ERR[e.error]||'שגיאה: '+e.error,true);results.push('שגיאה: '+e.error);
+ r.onstart=()=>{ev('start');startedAt=performance.now();state('מקשיב, אפשר לדבר'+(restarts?` (הופעל מחדש ${restarts} פעמים)`:''));alive()};
+ r.onaudiostart=()=>ev('audiostart');r.onsoundstart=()=>ev('soundstart');r.onspeechstart=()=>{ev('speechstart');alive()};r.onnomatch=()=>ev('nomatch');
+ r.onresult=e=>{alive();for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];
+   if(x.isFinal){ev('result');add([...x].map(a=>a.transcript.trim()),x[0].confidence)}else $('heard').textContent=x[0].transcript}};
+ r.onerror=e=>{ev('error '+e.error);if(e.error==='aborted'||e.error==='no-speech')return;note(ERR[e.error]||'שגיאה: '+e.error,true);results.push('שגיאה: '+e.error);
    if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error))stop()};
- r.onend=()=>{if(rec===r)next()};
- state('מתחיל להאזין…');alive();try{r.start()}catch(e){results.push('ההפעלה נכשלה: '+e.message);next()}};
-const next=()=>{if(!want)return;restarts++;drop();state('רגע…');again=setTimeout(listen,400)};
+ r.onend=()=>{ev('end');active=false;clearTimeout(watch);if(want){restarts++;state('רגע…');clearTimeout(again);again=setTimeout(listen,400)}};
+ return r};
+const listen=()=>{if(!want||active)return; /* still closing: its "end" will call here again */
+ rec=rec||make();state('מתחיל להאזין…');alive();
+ try{rec.start();active=true;ev('start() called')}catch(e){ev('start() failed '+e.name);discard();restarts++;again=setTimeout(listen,600)}};
 $('mic').addEventListener('click',()=>{if(want){stop();return}want=true;restarts=0;paint(true);note('');$('heard').textContent='';
  if($('talk').checked){say();talkTimer=setInterval(say,6000)}
  listen()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&want)stop()});
 $('quiz').addEventListener('click',()=>{quiz={i:0,ok:0,list:[...Array(12)].map((_,i)=>COMMANDS[i%4]).sort(()=>Math.random()-.5)};$('score').textContent='';nextAsk();window.scrollTo(0,0)});
-$('copy').addEventListener('click',async()=>{const text=[$('score').textContent,navigator.userAgent,...results].filter(Boolean).join('\n');
+$('copy').addEventListener('click',async()=>{const text=[$('score').textContent,navigator.userAgent,...results,'--- log ---',...events].filter(Boolean).join('\n');
  try{await navigator.clipboard.writeText(text);$('copy').textContent='הועתק'}catch(e){$('copy').textContent='ההעתקה נכשלה'}setTimeout(()=>$('copy').textContent='העתק תוצאות',2000)});
 if(!SR){$('mic').disabled=true;$('quiz').disabled=true;note('הדפדפן הזה לא תומך בזיהוי דיבור. נסה בכרום.',true)}
 </script>
