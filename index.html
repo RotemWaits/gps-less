@@ -559,7 +559,7 @@ $('m100').addEventListener('click',()=>nudge(-100));$('p100').addEventListener('
 /* ---------- navigation view: heading up, the car fixed low on the screen, as in the familiar map apps ----------
    The map element is made a large square around that point and rotated. Touching it leaves this view (flat map,
    north up, so taps land where they should); it comes back by itself after a while. */
-let F={on:false,ang:0,key:'',at:'',moved:false};
+let F={on:false,pan:false,ang:0,key:'',at:'',moved:false};
 /* ---------- vector map for the navigation view: it rotates by itself, so street names stay upright.
    Loaded on the first drive. Without it (offline, old phone) the rotated picture map below is used. ---------- */
 const VEC={map:null,ready:false,asked:false,data:'',dataAt:0};
@@ -600,12 +600,16 @@ const frame=()=>{const W=window.innerWidth,H=window.innerHeight;if(!W||!H)return
  if(key===F.key)return g;F.key=key;
  Object.assign($('map').style,{left:ax-D/2+'px',top:ay-D/2+'px',width:D+'px',height:D+'px',right:'auto',bottom:'auto'});
  map.invalidateSize({animate:false});F.moved=true;return g};
-const setFollow=on=>{const driving=!$('drive').classList.contains('hidden');F.on=!!on&&!!RT&&driving;F.key='';
+const setFollow=on=>{const driving=!$('drive').classList.contains('hidden');F.on=!!on&&!!RT&&driving;F.key='';F.pan=false;$('halo').classList.remove('hidden');
  $('navlay').classList.toggle('hidden',!F.on);$('recenter').classList.toggle('hidden',F.on);
  if(F.on)loadVec();$('vmap').classList.toggle('on',F.on&&VEC.ready);
  if(me)me.setOpacity(F.on?0:1);
  if(F.on)followCam();else{Object.assign($('map').style,{left:'',top:'',width:'',height:'',right:'',bottom:'',transform:''});map.invalidateSize({animate:false})}};
-const followCam=()=>{if(!F.on)return;const g=frame();
+const followCam=()=>{if(!F.on)return;
+ if(F.pan){if(Date.now()<=S.followPause){if(VEC.ready&&Date.now()-VEC.dataAt>1000){VEC.dataAt=Date.now();vecData()}placeCar();return}
+  /* quiet for long enough: back behind the car */
+  F.pan=false;F.moved=true;F.key='';$('halo').classList.remove('hidden');$('recenter').classList.add('hidden')}
+ const g=frame();
  const ll=posLL(S.pos).ll,ahead=Math.min(RT.total,S.pos+40),brg=ahead-S.pos>5?bearing(ll,posLL(ahead).ll):posLL(S.pos).brg;
  const z=S.v>70?16:17;
  if(VEC.ready){$('vmap').classList.toggle('on',true);if(!g)return;
@@ -616,7 +620,36 @@ const followCam=()=>{if(!F.on)return;const g=frame();
  F.ang+=((brg-F.ang)%360+540)%360-180;$('map').style.transform='rotate('+(-F.ang)+'deg)';
  const key=ll.join()+z;if(F.moved||key!==F.at){F.at=key;F.moved=false;map.setView(ll,z,{animate:false})}};
 const leaveFollow=()=>{S.followPause=Date.now()+15000;if(F.on)setFollow(false)};
-$('navlay').addEventListener('pointerdown',e=>{e.preventDefault();leaveFollow()});
+/* touching the navigation view moves the map with the finger, the way the familiar apps do: drag pans, two
+   fingers zoom, the heading stays. A plain tap changes nothing. A long press opens the flat map for correcting
+   the position. It goes back to following after 10 quiet seconds, or with the button. */
+const PAN_MS=10000,fingers=new Map();let pressT=null,dragged=0,zoomLeft=0;
+const panMap=(dx,dy)=>{if(VEC.ready){VEC.map.panBy([-dx,-dy],{duration:0});return}
+ /* the picture map is rotated by CSS, so the finger's movement is turned into its own axes */
+ const a=rad(F.ang);map.panBy([-(dx*Math.cos(a)-dy*Math.sin(a)),-(dx*Math.sin(a)+dy*Math.cos(a))],{animate:false})};
+const zoomMap=dz=>{if(VEC.ready){VEC.map.jumpTo({zoom:VEC.map.getZoom()+dz});return}
+ zoomLeft+=dz;if(Math.abs(zoomLeft)>=1){map.setZoom(map.getZoom()+Math.sign(zoomLeft),{animate:false});zoomLeft=0}};
+/* while the map is moved by hand the car arrow sits on its real place on the map */
+const placeCar=()=>{const ll=posLL(S.pos).ll;let x,y;
+ if(VEC.ready){const p=VEC.map.project([ll[1],ll[0]]);x=p.x;y=p.y}
+ else{const box=$('map'),p=map.latLngToContainerPoint(ll),w=box.offsetWidth,h=box.offsetHeight,a=rad(-F.ang),dx=p.x-w/2,dy=p.y-h/2;
+  x=box.offsetLeft+w/2+dx*Math.cos(a)-dy*Math.sin(a);y=box.offsetTop+h/2+dx*Math.sin(a)+dy*Math.cos(a)}
+ $('navcar').style.left=x+'px';$('navcar').style.top=y+'px'};
+const startPan=()=>{if(F.pan)return;F.pan=true;$('halo').classList.add('hidden');$('recenter').classList.remove('hidden')};
+const endPress=()=>{clearTimeout(pressT);pressT=null};
+$('navlay').addEventListener('pointerdown',e=>{e.preventDefault();try{$('navlay').setPointerCapture(e.pointerId)}catch(x){}
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});endPress();
+ if(fingers.size===1){dragged=0;pressT=setTimeout(()=>{fingers.clear();leaveFollow()},700)}
+ S.followPause=Date.now()+PAN_MS});
+$('navlay').addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f)return;
+ const before=[...fingers.values()].map(p=>({...p})),dx=e.clientX-f.x,dy=e.clientY-f.y;f.x=e.clientX;f.y=e.clientY;
+ const now=[...fingers.values()];dragged+=Math.hypot(dx,dy);
+ if(!F.pan&&now.length<2&&dragged<10){f.x-=dx;f.y-=dy;dragged-=Math.hypot(dx,dy);if(Math.hypot(dx,dy)<10)return;f.x+=dx;f.y+=dy}
+ endPress();startPan();S.followPause=Date.now()+PAN_MS;
+ if(now.length===1)panMap(dx,dy);
+ else{const d=l=>Math.hypot(l[0].x-l[1].x,l[0].y-l[1].y),d0=d(before),d1=d(now);if(d0>0&&d1>0)zoomMap(Math.log2(d1/d0));panMap(dx/now.length,dy/now.length)}
+ placeCar()});
+for(const ev of['pointerup','pointercancel'])$('navlay').addEventListener(ev,e=>{fingers.delete(e.pointerId);endPress()});
 $('recenter').addEventListener('click',()=>{S.followPause=0;offMode=false;$('oFollow').checked=true;setFollow(true)});
 $('oFollow').addEventListener('change',()=>setFollow($('oFollow').checked));
 map.on('click',()=>{S.followPause=Math.max(S.followPause,Date.now()+15000)});
