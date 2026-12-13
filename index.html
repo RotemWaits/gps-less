@@ -90,6 +90,7 @@ h1{font-size:19px;margin:0 0 8px}
 #drive .pre b{font-size:22px}
 #drive .pre button.sel{background:var(--asphalt);color:#fff}
 .row2{display:flex;gap:8px}.row2 button{flex:1}
+#drive #backTurn{min-height:44px;font-size:15px;font-weight:500}
 .info{display:flex;align-items:center;gap:8px}
 .info>div{flex:1;text-align:center;line-height:1.25}
 .info .eta{font-size:26px;font-weight:700}
@@ -179,6 +180,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
    <div><button class="gpsonly red" id="blockQuick">כביש חסום</button><button id="recenter" class="hidden">חזרה לניווט</button></div>
   </div>
   <div class="pre manual" id="pre" role="group" aria-label="מהירויות מוכנות"></div>
+  <button id="backTurn">לא עברתי את הפנייה</button>
   <button class="big" id="run">התחל</button>
   <div class="info">
    <button class="manual" id="halt">עצרתי</button>
@@ -188,7 +190,6 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 
   <div id="more" class="hidden">
    <h2>מה קרה?</h2>
-   <button id="backTurn">עוד לא עברתי את הפנייה</button>
    <button id="tlBtn">עוד לא עברתי את הרמזור</button>
    <button class="red" id="blockBtn">הכביש חסום</button>
    <button id="reroute">אני לא על המסלול</button>
@@ -441,9 +442,10 @@ let S={i:0,pos:0,sync:0,raw:0,segT:0,k:store.get('k')||1,cal:store.get('k')?1:0,
 const PRESETS=[['פקק',15],['עיר',35],['בין־עירוני',80],['מהיר',100]];
 $('pre').innerHTML=PRESETS.map(p=>`<button data-v="${p[1]}">${p[0]}<b>${p[1]}</b></button>`).join('');
 const setV=v=>{S.v=Math.max(0,Math.min(140,Math.round(v)));$('sv').textContent=S.v;document.querySelectorAll('#pre button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===S.v))};
-$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setV(+b.dataset.v);S.manual=true}});
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(S.manual&&S.v===+b.dataset.v){S.manual=false;autoV()}else{setV(+b.dataset.v);S.manual=true}});
 document.querySelectorAll('[data-dv]').forEach(b=>b.addEventListener('click',()=>{setV(S.v+ +b.dataset.dv);S.manual=true}));
-const autoV=()=>{if(!G.live&&$('oAuto').checked&&RT&&RT.M[S.i])setV(Math.round(RT.M[S.i].spd*3.6*spdF()/5)*5)};
+const autoV=()=>{if(!G.live&&!S.manual&&$('oAuto').checked&&RT&&RT.M[S.i])setV(roadKmh(RT.M[S.i]))};
+const MIN_AUTO=30,roadKmh=m=>Math.max(MIN_AUTO,Math.round(m.spd*3.6*spdF()/5)*5);
 const spdF=()=>RT.traffic?1:0.8,kKey=()=>RT&&RT.traffic?'kt':'k';
 const useK=()=>{S.k=store.get(kKey())||1;S.cal=store.get(kKey())?1:0};
 /* traffic speed (km/h) over the next 150m of the route */
@@ -452,7 +454,7 @@ const trafficV=s=>{let len=0,time=0;for(let k=segAt(s);k<RT.sp.length&&len<150;k
 
 /* ---------- who sets the speed: a trusted GPS, or the estimate ---------- */
 const gpsLive=()=>G.trusted&&$('oGps').checked&&Date.now()-G.lastFixT<10000;
-const estKmh=()=>{const m=RT&&RT.M[S.i];if(!m)return S.v;return (RT.traffic&&RT.sp&&trafficV(S.pos))||Math.round(m.spd*3.6*spdF()/5)*5};
+const estKmh=()=>{const m=RT&&RT.M[S.i];if(!m)return S.v;return (RT.traffic&&RT.sp&&trafficV(S.pos))||roadKmh(m)};
 /* buttons disappear only after 5 steady seconds, so they don't jump under the finger while the signal flickers;
    they come back at once */
 const gpsMode=()=>{const live=gpsLive();
@@ -468,7 +470,7 @@ const spokenD=m=>m>=1000?(m/1000).toFixed(1).replace('.0','')+' קילומטר':
 let lock=null;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.run)wake()});
 
-const resetSeg=()=>{S.sync=S.pos;S.anchor=S.pos;S.raw=0;S.segT=0;S.nudged=false;S.hold=false;S.manual=false;S.a1=S.a2=S.a0=false;autoV()};
+const resetSeg=()=>{S.sync=S.pos;S.anchor=S.pos;S.raw=0;S.segT=0;S.nudged=false;S.hold=false;S.a1=S.a2=S.a0=false;autoV()};
 const calibrate=truth=>{if(S.nudged||truth<200||S.segT<20||S.raw<50)return;const est=Math.max(0.5,Math.min(1.6,truth/S.raw));S.k=+(S.cal?S.k*0.6+est*0.4:S.k*0.5+est*0.5).toFixed(3);S.cal++;store.set(kKey(),S.k)};
 
 
@@ -531,7 +533,7 @@ setInterval(()=>{if(G.watch!==null&&Date.now()-G.lastFixT>20000&&G.status!=='non
 const startDrive=()=>{startGps();$('more').classList.add('hidden');$('plan').classList.add('hidden');$('drive').classList.remove('hidden');$('sheet').classList.add('drive');$('sign').classList.remove('hidden');
  if(!me)me=L.marker(posLL(S.pos).ll,{icon:meIcon,zIndexOffset:1000}).addTo(map);map.setView(posLL(S.pos).ll,16);setFollow($('oFollow').checked);render()};
 const unlock=()=>{wake();try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}};
-$('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.i=0;S.pos=0;S.run=false;setV(0);resetSeg();store.set('prog',{i:0,pos:0});startDrive()});
+$('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.manual=false;S.i=0;S.pos=0;S.run=false;setV(0);resetSeg();store.set('prog',{i:0,pos:0});startDrive()});
 $('stopNav').addEventListener('click',()=>{setFollow(false);S.run=false;stopGps();gpsSet('off','');$('drive').classList.add('hidden');$('plan').classList.remove('hidden');$('sheet').classList.remove('drive');$('sign').classList.add('hidden');$('recenter').classList.add('hidden');me&&me.remove();me=null;store.set('prog',null);try{lock&&lock.release()}catch(e){}});
 $('run').addEventListener('click',()=>{S.run=!S.run;S.userPaused=!S.run;S.last=0;if(S.run){unlock();if(S.v===0)autoV()}render()});
 /* turns are passed automatically; these two correct the estimate when it ran ahead */
@@ -550,7 +552,7 @@ $('tlBtn').addEventListener('click',()=>{if(!RT||S.hold==='turn')return;if(S.hol
  (RT.TL||[]).forEach(t=>{const d=Math.abs(t.at-S.pos);if(t.at<=lim+5&&d<=150&&(!best||d<best.d))best={d,at:t.at}});
  if(best){S.pos=Math.min(lim,best.at);S.anchor=S.pos;S.nudged=true}
  S.hold='tl';render()});
-$('halt').addEventListener('click',()=>{if(S.hold==='turn'){confirmTurn();return}if(S.v>0){S.haltV=S.v;setV(0)}else setV(S.haltV||35);S.manual=true;render()});
+$('halt').addEventListener('click',()=>{if(S.hold==='turn'){confirmTurn();return}if(S.v>0){S.haltV=S.v;S.haltManual=S.manual;setV(0);S.manual=true}else{S.manual=!!S.haltManual;setV(S.haltV||35);autoV()}render()});
 $('moreBtn').addEventListener('click',()=>$('more').classList.remove('hidden'));
 $('more').addEventListener('click',e=>{if(e.target.closest('button'))$('more').classList.add('hidden')});
 $('pauseBtn').addEventListener('click',()=>{if(S.run)$('run').click()});
@@ -725,6 +727,7 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  /* back to the navigation view after the driver stops touching the map */
  if(!F.on&&$('oFollow').checked&&Date.now()>S.followPause&&!offMode&&$('fix').classList.contains('hidden'))setFollow(true);
  followCam();
+ $('sv').textContent=Math.round(S.run&&!G.live&&!S.hold?speedNow():S.v);
  $('run').textContent=S.pos>0?'המשך':'התחל';$('drive').classList.toggle('paused',!S.run);
  /* while held before a turn (after 'not passed yet'), this is the button that says it was taken */
  $('halt').textContent=S.hold==='turn'?'פניתי':S.v===0&&S.haltV?'ממשיך':'עצרתי';
@@ -753,9 +756,10 @@ const drawState=unc=>{const live=!!G.live;
  $('halo').style.width=$('halo').style.height=2*r+'px'};
 /* speed through a maneuver (km/h): slow down over 80m before it and speed up over 80m after, never stop */
 const TURN_V={left:20,right:20,uturn:10,round:25,exitL:60,exitR:60,dest:20};
-const speedNow=(base=S.v)=>{let v=base;const near=(m,d)=>{const tv=m&&TURN_V[m.kind];if(tv&&base>tv)v=Math.min(v,tv+(base-tv)*Math.max(0,Math.min(1,d/80)))};
- const n=RT.M[S.i],p=S.i>0?RT.M[S.i-1]:null;if(n)near(n,n.at-S.pos);if(p)near(p,S.pos-p.at);return v};
-const passTurn=()=>{const m=RT.M[S.i];S.i++;S.manual=false;S.a1=S.a2=S.a0=false;
+const SLOW_M=80,GAIN_M=150;
+const speedNow=(base=S.v)=>{let v=base;const near=(m,d,len)=>{const tv=m&&TURN_V[m.kind];if(tv&&base>tv)v=Math.min(v,tv+(base-tv)*Math.max(0,Math.min(1,d/len)))};
+ const n=RT.M[S.i],p=S.i>0?RT.M[S.i-1]:null;if(n)near(n,n.at-S.pos,SLOW_M);if(p)near(p,S.pos-p.at,GAIN_M);return v};
+const passTurn=()=>{const m=RT.M[S.i];S.i++;S.a1=S.a2=S.a0=false;
  if(S.i>=RT.M.length){S.run=false;say('הגעת ליעד')}else{say('עכשיו, '+m.text);autoV()}
  store.set('prog',{i:S.i,pos:S.pos})};
 const tick=()=>{const now=performance.now(),dt=S.last?(now-S.last)/1000:0;S.last=now;
