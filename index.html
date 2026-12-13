@@ -701,7 +701,13 @@ $('navlay').addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);
  if(now.length===1)panMap(dx,dy);
  else{const d=l=>Math.hypot(l[0].x-l[1].x,l[0].y-l[1].y),d0=d(before),d1=d(now);if(d0>0&&d1>0)zoomMap(Math.log2(d1/d0));panMap(dx/now.length,dy/now.length)}
  placeCar();updateAim()});
-for(const ev of['pointerup','pointercancel'])$('navlay').addEventListener(ev,e=>{fingers.delete(e.pointerId);endPress()});
+/* a tap on the route chooses that point; once the pin is out, a tap anywhere moves it there */
+const TAP_PX=30;
+const tapAt=(x,y)=>{if(!RT||G.autoUI)return;
+ if(!F.aiming){const n=nearestS(llAt(x,y)),[px,py]=screenOf(posLL(n.s).ll);if(Math.hypot(px-x,py-y)>TAP_PX)return;x=px;y=py;startAim();if(!F.aiming)return}
+ S.followPause=Date.now()+AIM_MS;panMap(F.ax-x,F.ay-y);placeCar();updateAim()};
+for(const ev of['pointerup','pointercancel'])$('navlay').addEventListener(ev,e=>{const tap=ev==='pointerup'&&!!pressT&&fingers.size===1&&fingers.has(e.pointerId)&&dragged<10;
+ fingers.delete(e.pointerId);endPress();if(tap)tapAt(e.clientX,e.clientY)});
 const FIX_UNC=60;
 /* ---------- choosing the position by moving the map, inside the navigation view (heading kept) ----------
    The pin stands where the car arrow usually is; whatever is under its tip is the chosen place. */
@@ -728,10 +734,6 @@ $('aimOk').addEventListener('click',async()=>{const p=F.pick;endAim();if(!p)retu
  if(p.on){const to=p.n.s;if(to>S.sync)calibrate(to-S.sync);S.pos=to;S.i=RT.M.findIndex(m=>m.at>to+5);if(S.i<0)S.i=RT.M.length;resetSeg();render();return}
  await rerouteFrom(p.ll)});
 $('fixMore').addEventListener('click',()=>$('fixPos').click());
-/* near the route: move along it. Elsewhere: a new route from that point */
-$('aimOk').addEventListener('click',async()=>{const c=map.getCenter(),ll=[c.lat,c.lng],n=nearestS(ll);endAim();
- if(n.d<30){if(n.s>S.sync)calibrate(n.s-S.sync);S.pos=n.s;S.i=RT.M.findIndex(m=>m.at>n.s+5);if(S.i<0)S.i=RT.M.length;resetSeg();render();return}
- await rerouteFrom(ll)});
 $('recenter').addEventListener('click',()=>{S.followPause=0;offMode=false;$('oFollow').checked=true;setFollow(true)});
 $('oFollow').addEventListener('change',()=>setFollow($('oFollow').checked));
 map.on('click',()=>{S.followPause=Math.max(S.followPause,Date.now()+15000)});
