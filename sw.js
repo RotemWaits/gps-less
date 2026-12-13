@@ -34,7 +34,7 @@ const ownFile = async req => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || new URL(req.url).pathname.includes('/api/')) return; // live answers are never cached
   if (LIBS.includes(req.url)) {
     e.respondWith(caches.match(req.url).then(hit => hit || fetch(req)));
   } else if (new URL(req.url).origin === self.location.origin) {

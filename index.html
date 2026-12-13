@@ -288,14 +288,16 @@ const osrmFind=async(from,to,brg)=>{const res=await searchRoute(from,to,brg);if(
  await pause(1100);const back=await searchRoute(from,to,null);return back.blocked?res:{...back,turnBack:true}};
 
 /* ---------- Mapbox: traffic-aware routing, used only when the driver saved a token on this device ---------- */
-const mbxToken=()=>store.get('mbx');
+/* a key saved in this browser; or, when served by backend/server.js, the server's key (never sent to the page) */
+let serverMbx=false;
+const mbxToken=()=>store.get('mbx')||(serverMbx?'server':null);
 let mbxErr='';
 const avoidToll=()=>!!store.get('notoll');
 const mbxRequest=async(token,pts,{brg,exclude,toll}={})=>{let u=`https://api.mapbox.com/directions/v5/mapbox/driving-traffic/${pts.map(p=>p[1]+','+p[0]).join(';')}?overview=full&geometries=geojson&steps=true&annotations=speed,closure,congestion&alternatives=true`;
  if(brg!=null)u+=`&bearings=${Math.round(brg)},60`+';'.repeat(pts.length-1);
  {const ex=(toll?['toll']:[]).concat((exclude||[]).map(b=>`point(${b.ll[1].toFixed(6)} ${b.ll[0].toFixed(6)})`));if(ex.length)u+='&exclude='+encodeURIComponent(ex.join(','))}
  const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
- try{const r=await fetch(u+'&access_token='+encodeURIComponent(token),{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+ try{const r=await fetch(token==='server'?u.replace('https://api.mapbox.com/','api/mapbox/'):u+'&access_token='+encodeURIComponent(token),{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();if(j.code!=='Ok'||!j.routes?.length)throw new Error(j.code||'no route');return j.routes.map(x=>({...x,traffic:true}))}finally{clearTimeout(t)}};
 const mbxFind=async(from,to,brg)=>{const list=blocks().slice(-50);
  const attempt=async b=>{let routes;try{routes=await mbxRequest(mbxToken(),[from,to],{brg:b,exclude:list,toll:avoidToll()})}catch(e){if(!avoidToll()||/401|403|429/.test(e.message))throw e;routes=await mbxRequest(mbxToken(),[from,to],{brg:b,exclude:list})}const free=routes.filter(r=>!hitsBlock(r,list));return{route:free[0]||routes[0],blocked:!free.length,options:free}};
@@ -305,7 +307,7 @@ const mbxFind=async(from,to,brg)=>{const list=blocks().slice(-50);
 /* any Mapbox failure (bad or expired token, limit reached, no network) falls back to the free router */
 const findRoute=async(from,to,brg)=>{mbxErr='';if(mbxToken()){try{return await mbxFind(from,to,brg)}catch(e){mbxErr=e.message}}
  return osrmFind(from,to,brg)};
-const mbxShow=()=>{const on=!!mbxToken();$('mbxsum').textContent='נתוני תנועה (Mapbox)'+(on?' — מפתח שמור ✓':'');$('mbxDel').classList.toggle('hidden',!on)};
+const mbxShow=()=>{const on=!!mbxToken();$('mbxsum').textContent='נתוני תנועה (Mapbox)'+(store.get('mbx')?' — מפתח שמור ✓':on?' — מפתח מהשרת ✓':'');$('mbxDel').classList.toggle('hidden',!store.get('mbx'))};
 $('mbxSave').addEventListener('click',async()=>{const k=$('mbxKey').value.trim(),msg=(t,err)=>{$('mbxMsg').textContent=t;$('mbxMsg').classList.toggle('err',!!err)};
  if(!k.startsWith('pk.')){msg(k.startsWith('sk.')?'זה מפתח סודי (sk). אל תשתמש בו כאן — הדבק את המפתח הציבורי (pk).':'המפתח צריך להתחיל ב־pk.',1);return}
  msg('בודק את המפתח…');
@@ -611,6 +613,8 @@ if('serviceWorker' in navigator&&window.isSecureContext){navigator.serviceWorker
 /* ---------- restore ---------- */
 $('noToll').checked=avoidToll();$('noToll').addEventListener('change',()=>store.set('notoll',$('noToll').checked?1:null));
 mbxShow();if(mbxToken())map.attributionControl.addAttribution('© Mapbox');
+/* only the local backend answers this; on a static host it fails quietly */
+fetchT('api/config',3000).then(c=>{if(c&&c.mapbox){serverMbx=true;mbxShow();map.attributionControl.addAttribution('© Mapbox')}}).catch(()=>{});
 const sp=store.get('pts');if(sp){if(sp.from)setPt('from',sp.from.ll,sp.from.label);if(sp.to)setPt('to',sp.to.ll,sp.to.label)}
 const sr=store.get('route');if(sr&&sp&&sp.to){try{loadRoute(sr);const pg=store.get('prog');if(pg&&pg.pos>0){S.i=pg.i;S.pos=pg.pos;S.sync=pg.pos;startDrive()}}catch(e){}}
 }
