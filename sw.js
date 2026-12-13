@@ -1,6 +1,6 @@
 // Lets the page, the traffic lights and the map library load without internet.
 // Map tiles, search and routing are not cached: they need a connection.
-const CACHE = 'gpsless-v2';
+const CACHE = 'gpsless-v3';
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
@@ -21,7 +21,9 @@ self.addEventListener('activate', e => e.waitUntil(
 // network fails or takes more than 5 seconds.
 const ownFile = async req => {
   const cache = await caches.open(CACHE);
-  const key = req.mode === 'navigate' ? './' : req;
+  // only the app's own address is kept as './'; another page (the voice test) must not replace it
+  const home = req.mode === 'navigate' && /\/(index\.html)?$/.test(new URL(req.url).pathname);
+  const key = home ? './' : req;
   // no-cache: always ask the server if the file changed (GitHub Pages lets browsers keep a copy for 10 minutes)
   const network = fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' }).then(res => {
     if (res.ok && !res.redirected) cache.put(key, res.clone());

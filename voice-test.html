@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>בדיקת פקודות קוליות</title>
+<style>
+:root{--ink:#1E2428;--bg:#E6E8E4;--paper:#FBFCFA;--green:#00683C;--red:#C4262E;--yellow:#F5C400;--mut:#596267}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-width:520px;margin-inline:auto}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:6px 0;color:var(--mut);font-size:15px}
+button{font:700 18px system-ui,sans-serif;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:12px;min-height:56px;padding:0 14px;width:100%}
+#mic{min-height:120px;font-size:26px;background:var(--green);border-color:var(--green);color:#fff;margin-top:12px}
+#mic.on{background:var(--red);border-color:var(--red)}
+.card{background:var(--paper);border-radius:14px;padding:12px 14px;margin-top:12px}
+#ask{font-size:20px;font-weight:700;text-align:center;background:var(--yellow);border-radius:12px;padding:10px;margin-top:12px}
+#heard{font-size:22px;font-weight:700;min-height:1.5em}
+#cmd{font-size:28px;font-weight:700;min-height:1.5em;color:var(--green)}
+#cmd.no{color:var(--red)}
+ol{margin:6px 0 0;padding-inline-start:22px;font-size:15px}
+li{margin-bottom:4px}
+label{display:flex;gap:8px;align-items:center;min-height:44px}
+input[type=checkbox]{width:22px;height:22px}
+.row{display:flex;gap:8px;margin-top:8px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<h1>בדיקת פקודות קוליות</h1>
+<p>הדף רק מקשיב ומציג מה הטלפון הבין. הוא לא משפיע על הניווט.</p>
+<p>בזמן ההאזנה הקול נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: של Google). הדף עצמו לא שומר ולא שולח כלום.</p>
+<p>בנסיעה: שנוסע יחזיק את הטלפון, לא הנהג.</p>
+
+<div id="ask" class="hidden"></div>
+<button id="mic">לחץ ודבר</button>
+
+<div class="card">
+ <div id="heard"></div>
+ <div id="cmd"></div>
+ <p id="meta"></p>
+</div>
+
+<div class="card">
+ <label><input type="checkbox" id="cont">להאזין ברציפות (בלי ללחוץ בכל פעם)</label>
+ <label><input type="checkbox" id="talk">להשמיע הכרזה בזמן ההאזנה (בודק אם היא מפריעה)</label>
+ <div class="row"><button id="quiz">בדיקה מודרכת: 12 פקודות</button></div>
+ <p id="score"></p>
+</div>
+
+<div class="card">
+ <strong>הפקודות:</strong> עברתי, לא עברתי, עצרתי, ממשיך
+ <ol id="log"></ol>
+ <div class="row"><button id="copy">העתק תוצאות</button></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const COMMANDS=['עברתי','לא עברתי','עצרתי','ממשיך'];
+/* "not passed" holds "passed" inside it, so it is checked first */
+const match=text=>{const t=' '+text.replace(/[.,!?"'׳״־-]/g,' ').replace(/\s+/g,' ').trim()+' ';
+ if(/ לא (עברתי|פניתי) /.test(t))return'לא עברתי';
+ if(/ (עברתי|פניתי) /.test(t))return'עברתי';
+ if(/ (עצרתי|עצור|תעצור) /.test(t))return'עצרתי';
+ if(/ (ממשיך|ממשיכה|המשך|תמשיך) /.test(t))return'ממשיך';
+ return null};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,want=false,startedAt=0,quiz=null,results=[],talkTimer=null;
+const note=(t,bad)=>{$('cmd').textContent=t;$('cmd').classList.toggle('no',!!bad)};
+const ERR={'not-allowed':'אין הרשאה למיקרופון. אשר אותה בהגדרות האתר בדפדפן.','service-not-allowed':'הדפדפן לא מאפשר זיהוי דיבור כאן.','network':'אין אינטרנט: זיהוי הדיבור צריך חיבור.','no-speech':'לא נשמע דיבור.','audio-capture':'לא נמצא מיקרופון.','language-not-supported':'הדפדפן לא תומך בעברית.'};
+const nextAsk=()=>{$('ask').classList.toggle('hidden',!quiz);if(!quiz)return;
+ if(quiz.i>=quiz.list.length){$('score').textContent=`זוהו נכון ${quiz.ok} מתוך ${quiz.list.length}.`;quiz=null;$('ask').classList.add('hidden');return}
+ $('ask').textContent=`(${quiz.i+1}/${quiz.list.length}) אמור: ${quiz.list[quiz.i]}`};
+const add=(alts,conf)=>{const heard=alts[0]||'',cmd=alts.map(match).find(Boolean)||null,sec=((performance.now()-startedAt)/1000).toFixed(1);
+ $('heard').textContent=heard?'„'+heard+'”':'';note(cmd?'✓ '+cmd:'✗ לא זוהתה פקודה',!cmd);
+ $('meta').textContent=`${sec} שנ' מתחילת ההאזנה`+(conf>0?`, ביטחון ${Math.round(conf*100)}%`:'');
+ let line=`שמעתי "${heard}" ← ${cmd||'לא זוהה'} (${sec} שנ')`;
+ if(quiz){const expected=quiz.list[quiz.i],good=cmd===expected;if(good)quiz.ok++;line=`ביקשתי "${expected}": `+line+(good?' ✓':' ✗');quiz.i++;nextAsk()}
+ results.push(line);const li=document.createElement('li');li.textContent=line;$('log').prepend(li);startedAt=performance.now()};
+const say=()=>{try{const u=new SpeechSynthesisUtterance('בעוד מאה מטר, פנה ימינה');u.lang='he-IL';speechSynthesis.speak(u)}catch(e){}};
+const paint=on=>{$('mic').classList.toggle('on',on);$('mic').textContent=on?'מקשיב… לחץ לעצירה':'לחץ ודבר'};
+const stop=()=>{want=false;clearInterval(talkTimer);try{rec&&rec.abort()}catch(e){}rec=null;paint(false)};
+const start=()=>{rec=new SR();rec.lang='he-IL';rec.interimResults=false;rec.maxAlternatives=4;rec.continuous=$('cont').checked;
+ rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)add([...r].map(a=>a.transcript.trim()),r[0].confidence)}};
+ rec.onerror=e=>{if(e.error==='aborted')return;note(ERR[e.error]||'שגיאה: '+e.error,true);if(e.error!=='no-speech')want=false};
+ /* the browser stops listening by itself now and then; in continuous mode start again and count it */
+ rec.onend=()=>{if(want&&$('cont').checked){results.push('ההאזנה נעצרה והופעלה מחדש');setTimeout(()=>{if(want)try{start()}catch(e){stop()}},250)}else{want=false;clearInterval(talkTimer);paint(false)}};
+ startedAt=performance.now();rec.start()};
+$('mic').addEventListener('click',()=>{if(want){stop();return}want=true;paint(true);note('');$('heard').textContent='';
+ if($('talk').checked){say();talkTimer=setInterval(say,6000)}
+ try{start()}catch(e){note('לא ניתן להפעיל: '+e.message,true);stop()}});
+$('quiz').addEventListener('click',()=>{quiz={i:0,ok:0,list:[...Array(12)].map((_,i)=>COMMANDS[i%4]).sort(()=>Math.random()-.5)};$('score').textContent='';nextAsk();window.scrollTo(0,0)});
+$('copy').addEventListener('click',async()=>{const text=[$('score').textContent,navigator.userAgent,...results].filter(Boolean).join('\n');
+ try{await navigator.clipboard.writeText(text);$('copy').textContent='הועתק'}catch(e){$('copy').textContent='ההעתקה נכשלה'}setTimeout(()=>$('copy').textContent='העתק תוצאות',2000)});
+if(!SR){$('mic').disabled=true;$('quiz').disabled=true;note('הדפדפן הזה לא תומך בזיהוי דיבור. נסה בכרום.',true)}
+</script>
+</body>
+</html>
