@@ -71,6 +71,9 @@ h1{font-size:19px;margin:0 0 8px}
 #drive #recenter{position:static;width:auto;height:56px;border-radius:28px;padding:0 18px;font-size:16px}
 #drive #blockQuick{border-radius:28px}
 /* navigation view: the map turns with the route and the car stays put */
+#vmap{position:fixed;inset:0;z-index:1;visibility:hidden}
+#vmap.on{visibility:visible}
+#vmap .maplibregl-ctrl-attrib,#vmap .maplibregl-ctrl-bottom-right{display:none}
 #navlay{position:fixed;inset:0;z-index:400;touch-action:none;direction:ltr}
 #navcar{position:absolute;width:52px;height:52px;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
 #navcar path{fill:var(--asphalt);stroke:#fff;stroke-width:3}
@@ -101,11 +104,10 @@ h1{font-size:19px;margin:0 0 8px}
 .stats{display:flex;gap:16px;font-size:14px}
 /* trusted GPS: the manual corrections are hidden (blocked road, off route, pause and stop stay) */
 .gpsonly{display:none}
-#drive.gpsauto .pre,#drive.gpsauto #halt,#drive.gpsauto #ok,#drive.gpsauto #m100,#drive.gpsauto #p100,#drive.gpsauto #backTurn,#drive.gpsauto #tlBtn{display:none}
+#drive.gpsauto .pre,#drive.gpsauto #halt,#drive.gpsauto #m100,#drive.gpsauto #p100,#drive.gpsauto #backTurn,#drive.gpsauto #tlBtn{display:none}
 #drive.gpsauto button.gpsonly{display:block}
 #drive.gpsauto .spd button{display:none}
-#drive.paused #ok{display:none}
-#drive:not(.paused) #run,#drive:not(.paused) #smearHint{display:none}
+#drive:not(.paused) #run{display:none}
 #fix,#off{position:fixed;z-index:600;inset-inline:8px;bottom:calc(50vh);max-width:420px;margin-inline:auto;background:var(--bg);border-radius:14px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #fix span,#off span{flex:1 1 160px;font-weight:600}
 #recenter{position:fixed;z-index:450;inset-inline-start:10px;bottom:calc(62vh + 10px);width:48px;height:48px;border-radius:50%;border:0;background:var(--bg);box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:22px}
@@ -132,6 +134,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
  </div>
 </div>
 
+<div id="vmap" dir="ltr"></div>
 <div id="navlay" class="hidden">
  <div id="halo"></div>
  <svg id="navcar" viewBox="0 0 36 36" aria-label="המיקום שלך"><path d="M18 3 32 31 18 24 4 31Z"/></svg>
@@ -176,7 +179,6 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
    <div><button class="gpsonly red" id="blockQuick">כביש חסום</button><button id="recenter" class="hidden">חזרה לניווט</button></div>
   </div>
   <div class="pre manual" id="pre" role="group" aria-label="מהירויות מוכנות"></div>
-  <button class="big" id="ok">עברתי את הפנייה</button>
   <button class="big" id="run">התחל</button>
   <div class="info">
    <button class="manual" id="halt">עצרתי</button>
@@ -541,14 +543,14 @@ const confirmTurn=()=>{if(!RT)return;const p=S.i>0?RT.M[S.i-1]:null,n=RT.M[S.i];
  if(S.i>=RT.M.length){S.run=false;say('הגעת ליעד')}else sayNext();render()};
 const canGoBack=()=>!!RT&&S.hold!=='turn'&&S.i>0&&S.pos-RT.M[S.i-1].at<=400;
 const backTurn=()=>{if(!canGoBack())return;S.i--;S.pos=RT.M[S.i].at;S.anchor=S.pos;S.nudged=true;S.hold='turn';S.a1=S.a2=S.a0=true;autoV();store.set('prog',{i:S.i,pos:S.pos});render()};
-$('ok').addEventListener('click',confirmTurn);$('backTurn').addEventListener('click',backTurn);
+$('backTurn').addEventListener('click',backTurn);
 const nudge=d=>{if(!RT||S.i>=RT.M.length)return;const lo=S.i?RT.M[S.i-1].at:0;S.pos=Math.max(lo,Math.min(RT.M[S.i].at,S.pos+d));S.nudged=true;if(d<0)S.a0=false;render()};
 $('tlBtn').addEventListener('click',()=>{if(!RT||S.hold==='turn')return;if(S.hold){S.hold=false;render();return}
  const lim=S.i<RT.M.length?RT.M[S.i].at:RT.total;let best=null;
  (RT.TL||[]).forEach(t=>{const d=Math.abs(t.at-S.pos);if(t.at<=lim+5&&d<=150&&(!best||d<best.d))best={d,at:t.at}});
  if(best){S.pos=Math.min(lim,best.at);S.anchor=S.pos;S.nudged=true}
  S.hold='tl';render()});
-$('halt').addEventListener('click',()=>{if(S.v>0){S.haltV=S.v;setV(0)}else setV(S.haltV||35);S.manual=true;render()});
+$('halt').addEventListener('click',()=>{if(S.hold==='turn'){confirmTurn();return}if(S.v>0){S.haltV=S.v;setV(0)}else setV(S.haltV||35);S.manual=true;render()});
 $('moreBtn').addEventListener('click',()=>$('more').classList.remove('hidden'));
 $('more').addEventListener('click',e=>{if(e.target.closest('button'))$('more').classList.add('hidden')});
 $('pauseBtn').addEventListener('click',()=>{if(S.run)$('run').click()});
@@ -558,23 +560,61 @@ $('m100').addEventListener('click',()=>nudge(-100));$('p100').addEventListener('
    The map element is made a large square around that point and rotated. Touching it leaves this view (flat map,
    north up, so taps land where they should); it comes back by itself after a while. */
 let F={on:false,ang:0,key:'',at:'',moved:false};
+/* ---------- vector map for the navigation view: it rotates by itself, so street names stay upright.
+   Loaded on the first drive. Without it (offline, old phone) the rotated picture map below is used. ---------- */
+const VEC={map:null,ready:false,asked:false,data:'',dataAt:0};
+const VEC_LIB='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.0/maplibre-gl';
+const line=pts=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:pts.map(p=>[p[1],p[0]])}});
+const fc=features=>({type:'FeatureCollection',features});
+const dot=(ll,color,r)=>({type:'Feature',properties:{color,r},geometry:{type:'Point',coordinates:[ll[1],ll[0]]}});
+const vecData=()=>{const k=segAt(Math.min(S.pos,RT.total)),cur=posLL(S.pos).ll;
+ const jams=RT.jams.filter(j=>RT.cum[j.b]>S.pos).map(j=>({...line(RT.cum[j.a]<S.pos?[cur].concat(RT.pts.slice(k+1,j.b+1)):RT.pts.slice(j.a,j.b+1)),properties:{color:JAM_COLOR[j.level]}}));
+ const pts=RT.M.map(m=>dot(m.ll,'#00663d',5)).concat((RT.TL||[]).map(t=>dot(t.ll,'#e8890c',4)),blocks().map(b=>dot(b.ll,'#c62828',9)));
+ VEC.map.getSource('left').setData(line([cur].concat(RT.pts.slice(k+1))));
+ VEC.map.getSource('done').setData(line(RT.pts.slice(0,k+1).concat([cur])));
+ VEC.map.getSource('jams').setData(fc(jams));VEC.map.getSource('pts').setData(fc(pts))};
+const vecSetup=()=>{const m=VEC.map;
+ /* street names in Hebrew where the data has them */
+ m.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&/name/.test(JSON.stringify(l.layout?.['text-field']||'')))m.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:he'],['get','name']])});
+ const firstLabel=m.getStyle().layers.find(l=>l.type==='symbol')?.id;
+ for(const id of ['done','left','jams','pts'])m.addSource(id,{type:'geojson',data:fc([])});
+ const road=(id,paint)=>m.addLayer({id,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},paint},firstLabel);
+ road('done',{'line-color':'#8a968f','line-width':8});road('left',{'line-color':'#00663d','line-width':10});road('jams',{'line-color':['get','color'],'line-width':10});
+ m.addLayer({id:'pts',type:'circle',source:'pts',paint:{'circle-color':['get','color'],'circle-radius':['get','r'],'circle-stroke-color':'#fff','circle-stroke-width':2}},firstLabel);
+ VEC.ready=true;VEC.dataAt=0;F.key='';F.moved=true};
+const vecInit=()=>{try{const g=window.maplibregl;
+  try{g.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',true)}catch(e){}
+  VEC.map=new g.Map({container:'vmap',style:'https://tiles.openfreemap.org/styles/liberty',center:[34.8,32.08],zoom:15,interactive:false,attributionControl:false,fadeDuration:0});
+  VEC.map.once('load',()=>{try{vecSetup();if(F.on)followCam()}catch(e){VEC.ready=false}})}catch(e){VEC.map=null}};
+const loadVec=()=>{if(VEC.asked||!window.innerWidth||navigator.onLine===false)return;VEC.asked=true;
+ const css=document.createElement('link');css.rel='stylesheet';css.href=VEC_LIB+'.css';document.head.appendChild(css);
+ const js=document.createElement('script');js.src=VEC_LIB+'.js';js.onload=vecInit;js.onerror=()=>{VEC.asked=false};document.head.appendChild(js)};
 const frame=()=>{const W=window.innerWidth,H=window.innerHeight;if(!W||!H)return;
  const top=$('sign').offsetHeight||0,bottom=H-($('sheet').offsetHeight||0),ax=Math.round(W/2),ay=Math.round(top+(bottom-top)*.66),
-  D=Math.ceil(2*Math.hypot(Math.max(ax,W-ax),Math.max(ay,H-ay)))+4,key=[W,H,ax,ay].join();
+  D=Math.ceil(2*Math.hypot(Math.max(ax,W-ax),Math.max(ay,H-ay)))+4,key=[W,H,ax,ay,VEC.ready].join();
  for(const id of ['navcar','halo']){$(id).style.left=ax+'px';$(id).style.top=ay+'px'}
  $('attr').style.top=top+'px';
- if(key===F.key)return;F.key=key;
+ $('attr').textContent=VEC.ready?'© OpenFreeMap © OpenMapTiles, מידע © OpenStreetMap':'© Esri, OpenStreetMap, Mapbox';
+ const g={ax,ay,H};
+ if(VEC.ready){if(key!==F.key){F.key=key;Object.assign($('map').style,{left:'',top:'',width:'',height:'',right:'',bottom:'',transform:''});map.invalidateSize({animate:false});VEC.map.resize()}return g}
+ if(key===F.key)return g;F.key=key;
  Object.assign($('map').style,{left:ax-D/2+'px',top:ay-D/2+'px',width:D+'px',height:D+'px',right:'auto',bottom:'auto'});
- map.invalidateSize({animate:false});F.moved=true};
+ map.invalidateSize({animate:false});F.moved=true;return g};
 const setFollow=on=>{const driving=!$('drive').classList.contains('hidden');F.on=!!on&&!!RT&&driving;F.key='';
  $('navlay').classList.toggle('hidden',!F.on);$('recenter').classList.toggle('hidden',F.on);
+ if(F.on)loadVec();$('vmap').classList.toggle('on',F.on&&VEC.ready);
  if(me)me.setOpacity(F.on?0:1);
  if(F.on)followCam();else{Object.assign($('map').style,{left:'',top:'',width:'',height:'',right:'',bottom:'',transform:''});map.invalidateSize({animate:false})}};
-const followCam=()=>{if(!F.on)return;frame();
+const followCam=()=>{if(!F.on)return;const g=frame();
  const ll=posLL(S.pos).ll,ahead=Math.min(RT.total,S.pos+40),brg=ahead-S.pos>5?bearing(ll,posLL(ahead).ll):posLL(S.pos).brg;
+ const z=S.v>70?16:17;
+ if(VEC.ready){$('vmap').classList.toggle('on',true);if(!g)return;
+  if(Date.now()-VEC.dataAt>1000){VEC.dataAt=Date.now();vecData()}
+  /* the padding puts the car at the same spot as the arrow; 512px tiles, so one zoom level less */
+  VEC.map.easeTo({center:[ll[1],ll[0]],bearing:brg,zoom:z-1,padding:{top:Math.max(0,2*g.ay-g.H),bottom:Math.max(0,g.H-2*g.ay),left:0,right:0},duration:260,easing:t=>t});return}
  /* turn the short way round, never a full spin when the heading crosses north */
  F.ang+=((brg-F.ang)%360+540)%360-180;$('map').style.transform='rotate('+(-F.ang)+'deg)';
- const z=S.v>70?16:17,key=ll.join()+z;if(F.moved||key!==F.at){F.at=key;F.moved=false;map.setView(ll,z,{animate:false})}};
+ const key=ll.join()+z;if(F.moved||key!==F.at){F.at=key;F.moved=false;map.setView(ll,z,{animate:false})}};
 const leaveFollow=()=>{S.followPause=Date.now()+15000;if(F.on)setFollow(false)};
 $('navlay').addEventListener('pointerdown',e=>{e.preventDefault();leaveFollow()});
 $('recenter').addEventListener('click',()=>{S.followPause=0;offMode=false;$('oFollow').checked=true;setFollow(true)});
@@ -653,7 +693,8 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  if(!F.on&&$('oFollow').checked&&Date.now()>S.followPause&&!offMode&&$('fix').classList.contains('hidden'))setFollow(true);
  followCam();
  $('run').textContent=S.pos>0?'המשך':'התחל';$('drive').classList.toggle('paused',!S.run);
- $('halt').textContent=S.v===0&&S.haltV?'ממשיך':'עצרתי';
+ /* while held before a turn (after 'not passed yet'), this is the button that says it was taken */
+ $('halt').textContent=S.hold==='turn'?'פניתי':S.v===0&&S.haltV?'ממשיך':'עצרתי';
  $('tTrav').textContent=fmtKm(S.pos);$('tLeft').textContent=fmtKm(RT.total-S.pos);$('tMin').textContent=Math.round(etaSec()/60)+" דק'";$('tK').textContent=Math.round(S.k*100)+'%';
  $('tEta').textContent=S.i>=n?'—':new Date(Date.now()+etaSec()*1000).toTimeString().slice(0,5);
  $('tlBtn').textContent=S.hold==='tl'?'עברתי את הרמזור, ממשיך':'עוד לא עברתי את הרמזור';$('tlBtn').classList.toggle('on',S.hold==='tl');
@@ -664,7 +705,7 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  $('arr').innerHTML=svg(m.kind);$('ins').textContent=m.text;$('nxt').textContent=RT.M[S.i+1]?'אחריה: '+RT.M[S.i+1].text:'';
  $('segbar').style.width=Math.min(100,(S.pos-st)/Math.max(1,m.at-st)*100)+'%';
  const unc=Math.round(((S.pos-(S.anchor??S.sync))*(S.cal?0.08:0.15)+15)/10)*10;
- if(rem<=0.5){sg.className='wait';$('dist').innerHTML='<span class="pulse">כאן</span>';$('secs').textContent='ממתין לפנייה, לחץ "עברתי" אחרי שפנית'}
+ if(rem<=0.5){sg.className='wait';$('dist').innerHTML='<span class="pulse">כאן</span>';$('secs').textContent='ממתין לפנייה, לחץ "פניתי" אחרי שפנית'}
  else{sg.className='';const f=fmtKm(rem).split(' ');$('dist').innerHTML=`${esc(f[0])}<small>${esc(f.slice(1).join(' '))}</small>`;
   $('secs').textContent=S.hold?'ממתין לפני רמזור':eff>0?'בעוד ~'+(rem/eff<90?Math.round(rem/eff)+' שנ\'':Math.round(rem/eff/60)+' דק\''):'עומד';}
  drawState(unc)};
