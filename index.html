@@ -100,6 +100,8 @@ h1{font-size:19px;margin:0 0 8px}
 #aim{position:fixed;inset:0;z-index:660;pointer-events:none;font-family:'IBM Plex Sans Hebrew',Heebo,sans-serif}
 #aim svg{position:absolute;left:50%;top:50%;width:46px;height:56px;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
 #aim .aimbar{position:absolute;bottom:0;inset-inline:0;max-width:560px;margin-inline:auto;pointer-events:auto;background:#FBFCFA;color:#1E2428;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.3);padding:14px 12px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap}
+#snapDot{position:absolute;width:20px;height:20px;border-radius:50%;background:#1658A8;border:4px solid #fff;transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+#sheet.drive.aiming{visibility:hidden}
 #aim span{flex:1 0 100%;font-weight:700;font-size:17px;text-align:center}
 #aim button{flex:1;min-height:60px;font-size:18px;font-weight:700;border-radius:10px;border:2px solid #1E2428;background:#FBFCFA;color:#1E2428}
 #aim #aimOk{flex:2;background:#00683C;border-color:#00683C;color:#fff}
@@ -148,8 +150,9 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 </div>
 
 <div id="aim" class="hidden">
- <svg viewBox="0 0 46 56" aria-hidden="true"><path d="M23 54S4 33 4 21a19 19 0 0 1 38 0c0 12-19 33-19 33z" fill="#C4262E" stroke="#fff" stroke-width="3"/><circle cx="23" cy="21" r="7" fill="#fff"/></svg>
- <div class="aimbar"><span>גרור את המפה עד שהסימן על המקום שבו אתה</span><button id="aimOk">אני כאן</button><button id="aimNo">ביטול</button></div>
+ <svg id="pin" viewBox="0 0 46 56" aria-hidden="true"><path d="M23 54S4 33 4 21a19 19 0 0 1 38 0c0 12-19 33-19 33z" fill="#C4262E" stroke="#fff" stroke-width="3"/><circle cx="23" cy="21" r="7" fill="#fff"/></svg>
+ <i id="snapDot" class="hidden"></i>
+ <div class="aimbar"><span id="aimText">גרור את המפה עד שהסימן על המקום שבו אתה</span><button id="aimOk">אני כאן</button><button id="aimNo">ביטול</button></div>
 </div>
 <div id="vmap" dir="ltr"></div>
 <div id="navlay" class="hidden">
@@ -639,6 +642,7 @@ const frame=()=>{const W=window.innerWidth,H=window.innerHeight;if(!W||!H)return
  const top=$('sign').offsetHeight||0,bottom=H-($('sheet').offsetHeight||0),ax=Math.round(W/2),ay=Math.round(top+(bottom-top)*.66),
   D=Math.ceil(2*Math.hypot(Math.max(ax,W-ax),Math.max(ay,H-ay)))+4,key=[W,H,ax,ay,VEC.ready].join();
  for(const id of ['navcar','halo']){$(id).style.left=ax+'px';$(id).style.top=ay+'px'}
+ F.ax=ax;F.ay=ay;
  $('attr').style.top=top+'px';
  $('attr').textContent=VEC.ready?'© OpenFreeMap © OpenMapTiles, מידע © OpenStreetMap':'© Esri, OpenStreetMap, Mapbox';
  const g={ax,ay,H};
@@ -646,7 +650,7 @@ const frame=()=>{const W=window.innerWidth,H=window.innerHeight;if(!W||!H)return
  if(key===F.key)return g;F.key=key;
  Object.assign($('map').style,{left:ax-D/2+'px',top:ay-D/2+'px',width:D+'px',height:D+'px',right:'auto',bottom:'auto'});
  map.invalidateSize({animate:false});F.moved=true;return g};
-const setFollow=on=>{const driving=!$('drive').classList.contains('hidden');F.on=!!on&&!!RT&&driving;F.key='';F.pan=false;$('halo').classList.remove('hidden');
+const setFollow=on=>{const driving=!$('drive').classList.contains('hidden');F.on=!!on&&!!RT&&driving;F.key='';F.pan=false;F.aiming=false;$('aim').classList.add('hidden');$('sheet').classList.remove('aiming');$('halo').classList.remove('hidden');
  $('navlay').classList.toggle('hidden',!F.on);$('recenter').classList.toggle('hidden',F.on);
  if(F.on)loadVec();$('vmap').classList.toggle('on',F.on&&VEC.ready);
  if(me)me.setOpacity(F.on?0:1);
@@ -654,9 +658,9 @@ const setFollow=on=>{const driving=!$('drive').classList.contains('hidden');F.on
 /* where the car is drawn: on the route, or at the real GPS position while it has left the route */
 const carAt=()=>G.dev?G.dev.ll:posLL(S.pos).ll;
 const followCam=()=>{if(!F.on)return;
- if(F.pan){if(Date.now()<=S.followPause){if(VEC.ready&&Date.now()-VEC.dataAt>1000){VEC.dataAt=Date.now();vecData()}placeCar();return}
+ if(F.pan){if(Date.now()<=S.followPause){if(VEC.ready&&Date.now()-VEC.dataAt>1000){VEC.dataAt=Date.now();vecData()}placeCar();updateAim();return}
   /* quiet for long enough: back behind the car */
-  F.pan=false;F.moved=true;F.key='';$('halo').classList.remove('hidden');$('recenter').classList.add('hidden')}
+  F.pan=false;F.aiming=false;$('aim').classList.add('hidden');$('sheet').classList.remove('aiming');F.moved=true;F.key='';$('halo').classList.remove('hidden');$('recenter').classList.add('hidden')}
  const g=frame();
  const ll=carAt(),ahead=Math.min(RT.total,S.pos+40),brg=G.dev?G.dev.brg:ahead-S.pos>5?bearing(ll,posLL(ahead).ll):posLL(S.pos).brg;
  const z=S.v>70?16:17;
@@ -687,22 +691,42 @@ const startPan=()=>{if(F.pan)return;F.pan=true;$('halo').classList.add('hidden')
 const endPress=()=>{clearTimeout(pressT);pressT=null};
 $('navlay').addEventListener('pointerdown',e=>{e.preventDefault();try{$('navlay').setPointerCapture(e.pointerId)}catch(x){}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});endPress();
- if(fingers.size===1){dragged=0;pressT=setTimeout(()=>{fingers.clear();leaveFollow()},700)}
- S.followPause=Date.now()+PAN_MS});
+ if(fingers.size===1){dragged=0;pressT=setTimeout(()=>{fingers.clear();startAim()},700)}
+ S.followPause=Date.now()+(F.aiming?AIM_MS:PAN_MS)});
 $('navlay').addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f)return;
  const before=[...fingers.values()].map(p=>({...p})),dx=e.clientX-f.x,dy=e.clientY-f.y;f.x=e.clientX;f.y=e.clientY;
  const now=[...fingers.values()];dragged+=Math.hypot(dx,dy);
  if(!F.pan&&now.length<2&&dragged<10){f.x-=dx;f.y-=dy;dragged-=Math.hypot(dx,dy);if(Math.hypot(dx,dy)<10)return;f.x+=dx;f.y+=dy}
- endPress();startPan();S.followPause=Date.now()+PAN_MS;
+ endPress();startPan();if(!F.aiming)startAim();S.followPause=Date.now()+(F.aiming?AIM_MS:PAN_MS);
  if(now.length===1)panMap(dx,dy);
  else{const d=l=>Math.hypot(l[0].x-l[1].x,l[0].y-l[1].y),d0=d(before),d1=d(now);if(d0>0&&d1>0)zoomMap(Math.log2(d1/d0));panMap(dx/now.length,dy/now.length)}
- placeCar()});
+ placeCar();updateAim()});
 for(const ev of['pointerup','pointercancel'])$('navlay').addEventListener(ev,e=>{fingers.delete(e.pointerId);endPress()});
 const FIX_UNC=60;
-const endAim=()=>{if(!F.aiming)return;F.aiming=false;$('aim').classList.add('hidden');S.followPause=0;setFollow($('oFollow').checked)};
-$('fixPos').addEventListener('click',()=>{if(!RT)return;F.aiming=true;offMode=false;$('fix').classList.add('hidden');hideOff();
- setFollow(false);map.setView(posLL(S.pos).ll,17,{animate:false});$('recenter').classList.add('hidden');S.followPause=Infinity;$('aim').classList.remove('hidden')});
+/* ---------- choosing the position by moving the map, inside the navigation view (heading kept) ----------
+   The pin stands where the car arrow usually is; whatever is under its tip is the chosen place. */
+const AIM_MS=20000,SNAP_M=40;
+const llAt=(x,y)=>{if(VEC.ready){const p=VEC.map.unproject([x,y]);return[p.lat,p.lng]}
+ /* the picture map is rotated by CSS: turn the screen point back into its own axes */
+ const box=$('map'),w=box.offsetWidth,h=box.offsetHeight,a=rad(F.ang),dx=x-(box.offsetLeft+w/2),dy=y-(box.offsetTop+h/2),
+  p=map.containerPointToLatLng([w/2+dx*Math.cos(a)-dy*Math.sin(a),h/2+dx*Math.sin(a)+dy*Math.cos(a)]);return[p.lat,p.lng]};
+const screenOf=ll=>{if(VEC.ready){const p=VEC.map.project([ll[1],ll[0]]);return[p.x,p.y]}
+ const box=$('map'),p=map.latLngToContainerPoint(ll),w=box.offsetWidth,h=box.offsetHeight,a=rad(-F.ang),dx=p.x-w/2,dy=p.y-h/2;
+ return[box.offsetLeft+w/2+dx*Math.cos(a)-dy*Math.sin(a),box.offsetTop+h/2+dx*Math.sin(a)+dy*Math.cos(a)]};
+const updateAim=()=>{if(!F.aiming||!F.ax)return;const pin=$('pin').style;pin.left=F.ax+'px';pin.top=F.ay+'px';
+ const ll=llAt(F.ax,F.ay),n=nearestS(ll),on=n.d<=SNAP_M,d=n.s-S.pos;F.pick={ll,n,on};
+ $('aimText').textContent=on?'על המסלול: '+(Math.abs(d)<15?'איפה שאתה מסומן':fmtKm(Math.abs(d))+(d>0?' קדימה':' אחורה')):'מחוץ למסלול';
+ $('aimOk').textContent=on?'אני כאן':'חשב מסלול מכאן';
+ $('snapDot').classList.toggle('hidden',!on);if(on){const[x,y]=screenOf(posLL(n.s).ll);$('snapDot').style.left=x+'px';$('snapDot').style.top=y+'px'}};
+const startAim=()=>{if(!RT||G.autoUI)return;if(!F.on){offMode=false;$('fix').classList.add('hidden');setFollow(true)}if(!F.on)return;
+ F.aiming=true;startPan();$('sheet').classList.add('aiming');S.followPause=Date.now()+AIM_MS;$('aim').classList.remove('hidden');updateAim()};
+const endAim=()=>{if(!F.aiming)return;S.followPause=0;setFollow($('oFollow').checked)};
+$('fixPos').addEventListener('click',()=>{hideOff();startAim()});
 $('aimNo').addEventListener('click',endAim);
+/* on the route: move along it. Elsewhere: a new route from that point */
+$('aimOk').addEventListener('click',async()=>{const p=F.pick;endAim();if(!p)return;
+ if(p.on){const to=p.n.s;if(to>S.sync)calibrate(to-S.sync);S.pos=to;S.i=RT.M.findIndex(m=>m.at>to+5);if(S.i<0)S.i=RT.M.length;resetSeg();render();return}
+ await rerouteFrom(p.ll)});
 $('fixMore').addEventListener('click',()=>$('fixPos').click());
 /* near the route: move along it. Elsewhere: a new route from that point */
 $('aimOk').addEventListener('click',async()=>{const c=map.getCenter(),ll=[c.lat,c.lng],n=nearestS(ll);endAim();
