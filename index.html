@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#00663d">
 <title>ניווט ללא GPS</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;900&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=Secular+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;900&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=Secular+One&family=Rubik:wght@400;500;700;800&family=Assistant:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--g:#00663d;--g2:#00532f;--ink:#14201b;--mut:#5c6b65;--line:#d5ddd8;--bg:#fff;--soft:#eef2ef;--red:#c62828}
 @media(prefers-color-scheme:dark){:root{--ink:#e8efeb;--mut:#93a39c;--line:#2c3733;--bg:#151c19;--soft:#1e2723}}
@@ -135,6 +135,79 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 .note{font-size:12px;color:var(--mut);margin-top:8px}
 @media(min-width:900px){#sheet{inset-inline:auto 12px;bottom:12px;border-radius:18px;width:420px;max-height:calc(100vh - 24px)}#sign{inset-inline:auto 12px;width:420px;margin:0}#sheet.drive{width:420px}#recenter{bottom:20px;inset-inline-start:auto;inset-inline-end:444px}}
 #alts button.sel{border:2px solid var(--g);background:var(--soft)}
+/* ---------- day and night themes of the driving screens (design/directions.html, 2 and 3) ---------- */
+#sign[data-theme=day],#sheet.drive[data-theme=day],#navlay[data-theme=day],#aim[data-theme=day]{--asphalt:#12343B;--concrete:#E4F1EF;--paper:#fff;--sgreen:#0B6E70;--syellow:#FFE3A8;--sblue:#1D5FA8;--sred:#B3261E}
+#sign[data-theme=night],#sheet.drive[data-theme=night],#navlay[data-theme=night],#aim[data-theme=night]{--asphalt:#EEF2FA;--concrete:#0E1526;--paper:#1D2942;--sgreen:#38E1D6;--syellow:#FFB547;--sblue:#7FB2FF;--sred:#FF6B70}
+#sign[data-theme],#sheet.drive[data-theme]{font-family:'Rubik',Heebo,sans-serif}
+#sign[data-theme=night],#sheet.drive[data-theme=night]{font-family:'Assistant',Heebo,sans-serif}
+#sign[data-theme] .state{color:#12343B}
+#sign[data-theme] .state.live,#sign[data-theme] .state.blk{color:#fff}
+#sign[data-theme] .turn{border-radius:24px;box-shadow:0 8px 20px rgba(0,0,0,.22)}
+#sign[data-theme] .dist,#sign[data-theme] .ins{font-family:inherit;font-weight:800}
+#sign[data-theme] .ins{font-weight:700}
+/* night: dark surfaces, the distance is the bright thing */
+#sign[data-theme=night] .state{background:var(--concrete);color:var(--syellow);border-bottom:3px solid var(--syellow)}
+#sign[data-theme=night] .state.live{color:var(--sblue);border-color:var(--sblue)}
+#sign[data-theme=night] .state.blk{color:var(--sred);border-color:var(--sred)}
+#sign[data-theme=night] .turn{background:#1D2942;color:#EEF2FA}
+#sign[data-theme=night] .turn .dist{color:#38E1D6}
+#sign[data-theme=night] .turn .arr svg{stroke:#38E1D6}
+#sign.wait[data-theme=night] .turn{background:#5a4300;box-shadow:0 0 0 3px #FFB547}
+/* the panel and the floating buttons: round, soft */
+#sheet.drive[data-theme]{border-radius:28px 28px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+#sheet.drive[data-theme] #drive button{border:0;border-radius:999px;background:var(--concrete)}
+#sheet.drive[data-theme=night]{background:#141D33}
+#sheet.drive[data-theme=night] #drive button{background:#1D2942;border:2px solid #44557A}
+#sheet.drive[data-theme] #drive .float button{background:var(--paper);box-shadow:0 4px 12px rgba(0,0,0,.28)}
+#sheet.drive[data-theme] #drive button.big{background:var(--sgreen);color:#fff}
+#sheet.drive[data-theme=night] #drive button.big{color:#06232A}
+#sheet.drive[data-theme] #drive button.red{color:var(--sred)}
+#sheet.drive[data-theme=day] #drive .info #halt{background:#FFE9E2;color:#8A2E17}
+#sheet.drive[data-theme] .info .left{color:inherit;opacity:.8}
+#sheet.drive[data-theme] #drive .spd button.sv{border:6px solid #FF7A59;border-radius:50%;background:var(--paper)}
+#sheet.drive[data-theme=night] #drive .spd button.sv{border-color:#38E1D6;background:#0E1526}
+#sheet.drive[data-theme] #drive .spd button.sv.man{background:var(--sgreen);color:#fff;border-color:#fff}
+#sheet.drive[data-theme=night] #drive .spd button.sv.man{color:#06232A;border-color:#0E1526}
+#sheet.drive[data-theme] #drive .side button#backTurn.on{background:var(--sgreen);color:#fff}
+#sheet.drive[data-theme=night] #drive .side button#backTurn.on{color:#06232A}
+#sheet.drive[data-theme] #more{background:var(--paper);color:var(--asphalt)}
+#sheet.drive[data-theme=night] #more{background:#141D33}
+#sheet.drive[data-theme] select{font:inherit;min-height:40px;border-radius:10px;padding:0 8px;background:var(--paper);color:var(--asphalt)}
+/* preset speeds drawn as speed-limit signs */
+#sheet.drive[data-theme] #drive .pre button{width:74px;height:74px;min-height:74px;justify-self:center;border-radius:50%;border:6px solid #C4262E;background:#fff;color:#14181c}
+#sheet.drive[data-theme] #drive .pre b{font-size:24px}
+#sheet.drive[data-theme] #drive .pre button.sel{background:var(--sgreen);color:#fff}
+#sheet.drive[data-theme=night] #drive .pre button{background:#0E1526;color:#EEF2FA;border-color:#FF6B70}
+#sheet.drive[data-theme=night] #drive .pre button.sel{background:#38E1D6;color:#06232A}
+#navlay[data-theme=day] #navcar path{fill:#FF7A59}
+#navlay[data-theme=night] #navcar path{fill:#FFB547;stroke:#0E1526}
+#navlay[data-theme].live #navcar path{fill:var(--sblue)}
+#navlay[data-theme=day] #halo{border-color:#FF7A59;background:rgba(255,122,89,.22)}
+#navlay[data-theme=night] #attr{background:rgba(14,21,38,.75);color:#A9B6D0}
+#aim[data-theme] .aimbar{background:var(--paper);color:var(--asphalt)}
+#aim[data-theme] button{background:var(--concrete);color:var(--asphalt);border-color:var(--asphalt);border-radius:999px}
+#aim[data-theme] #aimOk{background:var(--sgreen);border-color:var(--sgreen);color:#fff}
+#aim[data-theme=night] #aimOk{color:#06232A}
+/* the picture map at night: only the tiles are darkened, so the route and markers keep their colours */
+#map[data-theme=night]{background:#141D33}
+#map[data-theme=night] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+#map[data-theme=day] path.rt-left{stroke:#0B6E70}
+#map[data-theme=night] path.rt-left{stroke:#38E1D6}
+/* ---------- the planning screen in the same two themes ---------- */
+#sheet[data-theme=day]:not(.drive){--bg:#fff;--ink:#12343B;--mut:#4A666C;--line:#CFE3E0;--soft:#E4F1EF;--g:#0B6E70;--red:#B3261E;font-family:'Rubik',Heebo,sans-serif}
+#sheet[data-theme=night]:not(.drive){--bg:#141D33;--ink:#EEF2FA;--mut:#A9B6D0;--line:#44557A;--soft:#1D2942;--g:#38E1D6;--red:#FF6B70;font-family:'Assistant',Heebo,sans-serif;color-scheme:dark}
+#sheet[data-theme]:not(.drive){color:var(--ink);background:var(--bg);border-radius:28px 28px 0 0}
+#sheet[data-theme]:not(.drive) .field input{font-family:inherit;border-radius:999px;padding:0 18px;min-height:52px}
+#sheet[data-theme]:not(.drive) .b{border-radius:999px;min-height:48px;padding:0 16px}
+#sheet[data-theme]:not(.drive) .field .b{min-height:52px}
+#sheet[data-theme]:not(.drive) #route,#sheet[data-theme]:not(.drive) #go{min-height:58px;font-size:19px}
+#sheet[data-theme]:not(.drive) #go{background:#FF7A59;border-color:#FF7A59;color:#2b0d05}
+#sheet[data-theme]:not(.drive) .res{border-radius:20px}
+#sheet[data-theme]:not(.drive) .sum{border-radius:20px}
+#sheet[data-theme=night]:not(.drive) .b.pri{color:#06232A}
+#sheet[data-theme=night]:not(.drive) #go{color:#2b0d05}
+#sheet[data-theme]:not(.drive) select{font:inherit;min-height:40px;border-radius:999px;padding:0 12px;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+@media(min-width:900px){#sheet[data-theme]:not(.drive){border-radius:28px}}
 </style>
 </head>
 <body>
@@ -185,6 +258,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
   <button class="b pri" id="route" style="width:100%;margin-top:8px">חשב מסלול</button>
   <div class="msg" id="offl"></div>
   <label class="chk"><input type="checkbox" id="noToll">הימנע מכבישי אגרה</label>
+  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px">צבעים <select id="pTheme"><option value="">לפי השעה</option><option value="day">יום</option><option value="night">לילה</option></select></label>
   <ul class="res hidden" id="alts"></ul>
   <div class="sum hidden" id="sum"></div>
   <button class="b pri hidden" id="go" style="width:100%;margin-top:8px;min-height:56px;font-size:19px">▶ התחל ניווט</button>
@@ -229,6 +303,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
      <label><input type="checkbox" id="oFollow" checked>מפה עוקבת</label>
      <label><input type="checkbox" id="oGps" checked>להשתמש ב־GPS כשהוא אמין</label>
      <label><input type="checkbox" id="oTL" checked>הכרזת רמזורים</label>
+     <label>צבעים <select id="oTheme"><option value="">לפי השעה</option><option value="day">יום</option><option value="night">לילה</option></select></label>
     </div>
     <div class="stats"><span>נסעתי <b id="tTrav">0</b></span><span>כיול <b id="tK">100%</b></span></div>
     <ol id="glog"><li>עדיין אין אירועים</li></ol>
@@ -445,7 +520,7 @@ const drawJams=s=>{if(jamFor!==RT){jamFor=RT;jamLayer.clearLayers();jamLines=RT.
  /* only the part still ahead is coloured; the passed part stays grey */
  jamLines.forEach(j=>j.line.setLatLngs(s>=RT.cum[j.b]?[]:s>RT.cum[j.a]?[posLL(s).ll].concat(RT.pts.slice(segAt(s)+1,j.b+1)):RT.pts.slice(j.a,j.b+1)))};
 const drawLines=s=>{const k=segAt(Math.min(s,RT.total)),cur=posLL(s).ll,done=RT.pts.slice(0,k+1).concat([cur]),left=[cur].concat(RT.pts.slice(k+1));
- if(!lineLeft){lineLeft=L.polyline(left,{color:'#00663d',weight:7,opacity:.9}).addTo(map);jamFor=null;drawJams(s);lineDone=L.polyline(done,{color:'#8a968f',weight:6,opacity:.8}).addTo(map)}else{lineLeft.setLatLngs(left);lineDone.setLatLngs(done);drawJams(s)}};
+ if(!lineLeft){lineLeft=L.polyline(left,{color:'#00663d',weight:7,opacity:.9,className:'rt-left'}).addTo(map);jamFor=null;drawJams(s);lineDone=L.polyline(done,{color:'#8a968f',weight:6,opacity:.8}).addTo(map)}else{lineLeft.setLatLngs(left);lineDone.setLatLngs(done);drawJams(s)}};
 
 /* ---------- traffic signals: OSM snapshot bundled in signals.js (window.TL_DATA), no server needed ---------- */
 const tlInfo=t=>{const e=$('tlc');if(e)e.innerHTML=t};
@@ -575,7 +650,20 @@ const startGps=()=>{if(G.watch!==null||!$('oGps').checked)return;if(!navigator.g
 const stopGps=()=>{hideOff();G.offc=[];G.cont=false;endDev();if(G.watch!==null){try{navigator.geolocation.clearWatch(G.watch)}catch(e){}}G.watch=null;G.trusted=false;G.chain=[];if(G.mk){G.mk.remove();G.mk=null}};
 $('oGps').addEventListener('change',()=>{if($('oGps').checked)startGps();else{stopGps();gpsSet('off','')}});
 setInterval(()=>{if(G.watch!==null&&Date.now()-G.lastFixT>20000&&G.status!=='none'){G.trusted=false;G.cont=false;endDev();G.chain=[];G.offc=[];hideOff();gpsSet('none','לא התקבל מיקום 20 שניות')}},2000);
-const startDrive=()=>{startGps();$('more').classList.add('hidden');$('plan').classList.add('hidden');$('drive').classList.remove('hidden');$('sheet').classList.add('drive');$('sign').classList.remove('hidden');
+/* rough sunrise and sunset in Israel by month (local hours, summer time included) */
+const SUN=[[6.7,17],[6.4,17.5],[6,17.8],[6.3,19.2],[5.8,19.5],[5.6,19.8],[5.8,19.8],[6.2,19.4],[6.5,18.7],[6.8,17.9],[6.3,16.8],[6.6,16.7]];
+const themeNow=(d=new Date())=>{const pref=store.get('theme');if(pref==='day'||pref==='night')return pref;
+ const[rise,set]=SUN[d.getMonth()],h=d.getHours()+d.getMinutes()/60;return h<rise||h>=set?'night':'day'};
+const MAPS={day:{url:'https://tiles.openfreemap.org/styles/liberty',route:'#0B6E70',done:'#8aa19e'},night:{url:'https://tiles.openfreemap.org/styles/fiord',route:'#38E1D6',done:'#44557A'}};
+let theme='';
+const applyTheme=()=>{const t=themeNow();if(t===theme)return;theme=t;
+ for(const id of['sign','sheet','navlay','aim','map'])$(id).dataset.theme=t;
+ if(VEC.map&&VEC.style!==t){VEC.style=t;VEC.ready=false;F.key='';$('vmap').classList.remove('on');
+  VEC.map.once('style.load',()=>{try{vecSetup();if(F.on)followCam()}catch(e){VEC.ready=false}});VEC.map.setStyle(MAPS[t].url,{diff:false})}};
+const pickTheme=v=>{store.set('theme',v||null);$('oTheme').value=v;$('pTheme').value=v;applyTheme()};
+$('oTheme').addEventListener('change',()=>pickTheme($('oTheme').value));
+$('pTheme').addEventListener('change',()=>pickTheme($('pTheme').value));
+const startDrive=()=>{theme='';applyTheme();startGps();$('more').classList.add('hidden');$('plan').classList.add('hidden');$('drive').classList.remove('hidden');$('sheet').classList.add('drive');$('sign').classList.remove('hidden');
  if(!me)me=L.marker(posLL(S.pos).ll,{icon:meIcon,zIndexOffset:1000}).addTo(map);map.setView(posLL(S.pos).ll,16);setFollow($('oFollow').checked);render()};
 const unlock=()=>{wake();try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}};
 $('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.manual=false;S.i=0;S.pos=0;S.run=false;setV(0);resetSeg();store.set('prog',{i:0,pos:0});startDrive()});
@@ -622,22 +710,23 @@ const fc=features=>({type:'FeatureCollection',features});
 const dot=(ll,color,r)=>({type:'Feature',properties:{color,r},geometry:{type:'Point',coordinates:[ll[1],ll[0]]}});
 const vecData=()=>{const k=segAt(Math.min(S.pos,RT.total)),cur=posLL(S.pos).ll;
  const jams=RT.jams.filter(j=>RT.cum[j.b]>S.pos).map(j=>({...line(RT.cum[j.a]<S.pos?[cur].concat(RT.pts.slice(k+1,j.b+1)):RT.pts.slice(j.a,j.b+1)),properties:{color:JAM_COLOR[j.level]}}));
- const pts=RT.M.map(m=>dot(m.ll,'#00663d',5)).concat((RT.TL||[]).map(t=>dot(t.ll,'#e8890c',4)),blocks().map(b=>dot(b.ll,'#c62828',9)));
+ const pts=RT.M.map(m=>dot(m.ll,MAPS[VEC.style].route,5)).concat((RT.TL||[]).map(t=>dot(t.ll,'#e8890c',4)),blocks().map(b=>dot(b.ll,'#c62828',9)));
  VEC.map.getSource('left').setData(line([cur].concat(RT.pts.slice(k+1))));
  VEC.map.getSource('done').setData(line(RT.pts.slice(0,k+1).concat([cur])));
  VEC.map.getSource('jams').setData(fc(jams));VEC.map.getSource('pts').setData(fc(pts))};
 const vecSetup=()=>{const m=VEC.map;
  /* street names in Hebrew where the data has them */
  m.getStyle().layers.forEach(l=>{if(l.type==='symbol'&&/name/.test(JSON.stringify(l.layout?.['text-field']||'')))m.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:he'],['get','name']])});
- const firstLabel=m.getStyle().layers.find(l=>l.type==='symbol')?.id;
+ /* the route goes above every road, under the names that come after them (styles differ in layer order) */
+ const L2=m.getStyle().layers,lastRoad=L2.reduce((n,l,i)=>l.type==='line'||l.type==='fill'?i:n,0),firstLabel=L2.slice(lastRoad+1).find(l=>l.type==='symbol')?.id,C=MAPS[VEC.style];
  for(const id of ['done','left','jams','pts'])m.addSource(id,{type:'geojson',data:fc([])});
  const road=(id,paint)=>m.addLayer({id,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},paint},firstLabel);
- road('done',{'line-color':'#8a968f','line-width':8});road('left',{'line-color':'#00663d','line-width':10});road('jams',{'line-color':['get','color'],'line-width':10});
+ road('done',{'line-color':C.done,'line-width':8});road('left',{'line-color':C.route,'line-width':10});road('jams',{'line-color':['get','color'],'line-width':10});
  m.addLayer({id:'pts',type:'circle',source:'pts',paint:{'circle-color':['get','color'],'circle-radius':['get','r'],'circle-stroke-color':'#fff','circle-stroke-width':2}},firstLabel);
  VEC.ready=true;VEC.dataAt=0;F.key='';F.moved=true};
 const vecInit=()=>{try{const g=window.maplibregl;
   try{g.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',true)}catch(e){}
-  VEC.map=new g.Map({container:'vmap',style:'https://tiles.openfreemap.org/styles/liberty',center:[34.8,32.08],zoom:15,interactive:false,attributionControl:false,fadeDuration:0});
+  VEC.map=new g.Map({container:'vmap',style:MAPS[VEC.style=theme||themeNow()].url,center:[34.8,32.08],zoom:15,interactive:false,attributionControl:false,fadeDuration:0});
   VEC.map.once('load',()=>{try{vecSetup();if(F.on)followCam()}catch(e){VEC.ready=false}})}catch(e){VEC.map=null}};
 const loadVec=()=>{if(VEC.asked||!window.innerWidth||navigator.onLine===false)return;VEC.asked=true;
  const css=document.createElement('link');css.rel='stylesheet';css.href=VEC_LIB+'.css';document.head.appendChild(css);
@@ -854,6 +943,7 @@ const passTurn=()=>{const m=RT.M[S.i];S.i++;S.a1=S.a2=S.a0=false;
  store.set('prog',{i:S.i,pos:S.pos})};
 const tick=()=>{const now=performance.now(),dt=S.last?(now-S.last)/1000:0;S.last=now;
  gpsMode();
+ applyTheme();
  if(RT&&S.run&&S.i<RT.M.length&&dt<5){if(RT.traffic&&RT.sp&&!S.manual&&!S.hold&&!G.live&&$('oAuto').checked){const v=trafficV(S.pos);if(v&&v!==S.v)setV(v)}
   /* a GPS speed is used as it is. The estimate is still summed up beside it, so the calibration k learns
      how this driver really moves compared with the estimate, and is ready when the GPS drops */
@@ -873,6 +963,7 @@ if('serviceWorker' in navigator&&window.isSecureContext){navigator.serviceWorker
  navigator.serviceWorker.ready.then(()=>{$('offl').textContent='✓ הדף והמסלול השמור ייטענו גם בלי אינטרנט (בלי מפה).'})}
 
 /* ---------- restore ---------- */
+$('oTheme').value=$('pTheme').value=store.get('theme')||'';applyTheme();
 $('noToll').checked=avoidToll();$('noToll').addEventListener('change',()=>store.set('notoll',$('noToll').checked?1:null));
 mbxShow();if(mbxToken())map.attributionControl.addAttribution('© Mapbox');
 /* only the local backend answers this; on a static host it fails quietly */
