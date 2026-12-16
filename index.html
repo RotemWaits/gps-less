@@ -206,8 +206,28 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 #sheet[data-theme]:not(.drive) .sum{border-radius:20px}
 #sheet[data-theme=night]:not(.drive) .b.pri{color:#06232A}
 #sheet[data-theme=night]:not(.drive) #go{color:#2b0d05}
-#sheet[data-theme]:not(.drive) select{font:inherit;min-height:40px;border-radius:999px;padding:0 12px;background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 @media(min-width:900px){#sheet[data-theme]:not(.drive){border-radius:28px}}
+/* ---------- the settings window ---------- */
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.head h1{margin:0}
+#settings{position:fixed;inset:0;z-index:700;overflow-y:auto;background:var(--bg);color:var(--ink);padding:0 16px calc(24px + env(safe-area-inset-bottom));font-family:'Rubik',Heebo,sans-serif}
+#settings[data-theme=day]{--bg:#fff;--ink:#12343B;--mut:#4A666C;--line:#CFE3E0;--soft:#E4F1EF;--g:#0B6E70;--red:#B3261E}
+#settings[data-theme=night]{--bg:#141D33;--ink:#EEF2FA;--mut:#A9B6D0;--line:#44557A;--soft:#1D2942;--g:#38E1D6;--red:#FF6B70;color-scheme:dark;font-family:'Assistant',Heebo,sans-serif}
+#settings .inner{max-width:520px;margin:0 auto}
+#settings .set-head{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 0 8px;z-index:1}
+#settings h2{margin:0;font-size:24px}
+#settings h3{margin:18px 4px 6px;font-size:15px;color:var(--mut)}
+#settings .group{background:var(--soft);border-radius:20px;padding:4px 16px}
+#settings .group>label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:54px;font-size:17px}
+#settings .group>label+label{border-top:1px solid var(--line)}
+#settings input[type=checkbox]{width:26px;height:26px;flex:none;accent-color:var(--g)}
+#settings select{font:inherit;min-height:44px;border-radius:999px;padding:0 14px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+#settings .b{border-radius:999px;background:var(--bg);color:var(--ink);min-height:48px}
+#settings .field input{background:var(--bg);border-radius:999px}
+/* the hint is Hebrew, the key itself is left to right */
+#mbxKey:placeholder-shown{direction:rtl}
+#settings summary{min-height:48px;display:list-item;line-height:48px;font-size:16px}
+#settings .stats{padding:14px 0 6px;gap:24px}
+#settings .note{margin:16px 4px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -244,25 +264,18 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 <div id="sheet">
  <!-- PLAN -->
  <section id="plan">
-  <h1>ניווט ללא GPS</h1>
+  <div class="head"><h1>ניווט ללא GPS</h1><button class="b" id="setBtn">הגדרות</button></div>
   <div class="field"><input id="qFrom" placeholder="מוצא — כתובת או מקום" autocomplete="off"><button class="b" data-search="from">חפש</button></div>
   <div class="chips"><button class="b" data-pick="from">📍 בחר מוצא על המפה</button><button class="b" id="devLoc">נסה מיקום מהמכשיר</button></div>
   <div class="field"><input id="qTo" placeholder="יעד — כתובת או מקום" autocomplete="off"><button class="b" data-search="to">חפש</button></div>
   <div class="chips"><button class="b" data-pick="to">🏁 בחר יעד על המפה</button></div>
   <ul class="res hidden" id="res"></ul>
   <div class="msg" id="pmsg"></div>
-  <details class="log" id="mbxbox"><summary id="mbxsum">נתוני תנועה (Mapbox)</summary>
-   <div class="field"><input id="mbxKey" type="password" placeholder="הדבק כאן את המפתח (מתחיל ב־pk.)" autocomplete="off" dir="auto"><button class="b" id="mbxSave">שמור</button></div>
-   <div class="msg" id="mbxMsg">המפתח נשמר רק במכשיר הזה. עם מפתח, המוצא והיעד נשלחים ל־Mapbox.</div>
-   <button class="b hidden" id="mbxDel">הסר מפתח</button></details>
   <button class="b pri" id="route" style="width:100%;margin-top:8px">חשב מסלול</button>
   <div class="msg" id="offl"></div>
-  <label class="chk"><input type="checkbox" id="noToll">הימנע מכבישי אגרה</label>
-  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px">צבעים <select id="pTheme"><option value="">לפי השעה</option><option value="day">יום</option><option value="night">לילה</option></select></label>
   <ul class="res hidden" id="alts"></ul>
   <div class="sum hidden" id="sum"></div>
   <button class="b pri hidden" id="go" style="width:100%;margin-top:8px;min-height:56px;font-size:19px">▶ התחל ניווט</button>
-  <p class="note">המפה והמסלול נטענים דרך האינטרנט הסלולרי, שבדרך כלל עובד גם כשה־GPS משובש. המיקום בזמן הנסיעה מחושב לפי מהירות וזמן בלבד. מפות: Esri ‏/ OpenStreetMap ‏· ניתוב: OSRM.</p>
  </section>
 
  <!-- DRIVE -->
@@ -296,23 +309,44 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
    <button id="reroute">אני לא על המסלול</button>
    <div class="row2"><button id="m100">100 מ' אחורה</button><button id="p100">100 מ' קדימה</button></div>
    <button id="pauseBtn">השהה ניווט</button>
-   <details class="log"><summary>הגדרות ויומן</summary>
-    <div class="opts">
-     <label><input type="checkbox" id="oVoice" checked>הכרזה קולית</label>
-     <label><input type="checkbox" id="oAuto" checked>מהירות לפי סוג הכביש</label>
-     <label><input type="checkbox" id="oFollow" checked>מפה עוקבת</label>
-     <label><input type="checkbox" id="oGps" checked>להשתמש ב־GPS כשהוא אמין</label>
-     <label><input type="checkbox" id="oTL" checked>הכרזת רמזורים</label>
-     <label>צבעים <select id="oTheme"><option value="">לפי השעה</option><option value="day">יום</option><option value="night">לילה</option></select></label>
-    </div>
-    <div class="stats"><span>נסעתי <b id="tTrav">0</b></span><span>כיול <b id="tK">100%</b></span></div>
-    <ol id="glog"><li>עדיין אין אירועים</li></ol>
-   </details>
+   <button id="setBtn2">הגדרות</button>
    <button class="red" id="stopNav">סיים ניווט</button>
    <button class="big" id="closeMore">חזרה לנסיעה</button>
   </div>
  </section>
+</div>
+
+<!-- all the settings in one place, so the planning screen and "more" hold only actions -->
+<div id="settings" class="hidden" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+ <div class="inner">
+  <div class="set-head"><h2 id="setTitle">הגדרות</h2><button class="b" id="setClose">סגור</button></div>
+  <h3>מסלול</h3>
+  <div class="group"><label>הימנע מכבישי אגרה<input type="checkbox" id="noToll"></label></div>
+  <h3>בנסיעה</h3>
+  <div class="group">
+   <label>הכרזה קולית<input type="checkbox" id="oVoice" checked></label>
+   <label>הכרזת רמזורים<input type="checkbox" id="oTL" checked></label>
+   <label>מהירות לפי סוג הכביש<input type="checkbox" id="oAuto" checked></label>
+   <label>מפה עוקבת<input type="checkbox" id="oFollow" checked></label>
+   <label>להשתמש ב־GPS כשהוא אמין<input type="checkbox" id="oGps" checked></label>
+  </div>
+  <h3>תצוגה</h3>
+  <div class="group"><label>צבעים<select id="oTheme"><option value="">לפי השעה</option><option value="day">יום</option><option value="night">לילה</option></select></label></div>
+  <h3>נתוני תנועה</h3>
+  <div class="group">
+  <details class="log" id="mbxbox" open><summary id="mbxsum">נתוני תנועה (Mapbox)</summary>
+   <div class="field"><input id="mbxKey" type="password" placeholder="המפתח שלך" autocomplete="off" dir="auto"><button class="b" id="mbxSave">שמור</button></div>
+   <div class="msg" id="mbxMsg">המפתח נשמר רק במכשיר הזה. עם מפתח, המוצא והיעד נשלחים ל־Mapbox.</div>
+   <button class="b hidden" id="mbxDel">הסר מפתח</button></details>
+  </div>
+  <h3>מידע</h3>
+  <div class="group">
+   <div class="stats"><span>נסעתי <b id="tTrav">0</b></span><span>כיול <b id="tK">100%</b></span></div>
  <details class="log hidden" id="blbox"><summary id="blsum">חסימות שסומנו</summary><ol id="blist"></ol></details>
+   <details class="log"><summary>יומן זיהוי שיבושים</summary><ol id="glog"><li>עדיין אין אירועים</li></ol></details>
+  </div>
+  <p class="note">המפה והמסלול נטענים דרך האינטרנט הסלולרי, שבדרך כלל עובד גם כשה־GPS משובש. המיקום בזמן הנסיעה מחושב לפי מהירות וזמן בלבד. מפות: Esri ‏/ OpenStreetMap ‏· ניתוב: OSRM.</p>
+ </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -657,12 +691,11 @@ const themeNow=(d=new Date())=>{const pref=store.get('theme');if(pref==='day'||p
 const MAPS={day:{url:'https://tiles.openfreemap.org/styles/liberty',route:'#0B6E70',done:'#8aa19e'},night:{url:'https://tiles.openfreemap.org/styles/fiord',route:'#38E1D6',done:'#44557A'}};
 let theme='';
 const applyTheme=()=>{const t=themeNow();if(t===theme)return;theme=t;
- for(const id of['sign','sheet','navlay','aim','map'])$(id).dataset.theme=t;
+ for(const id of['sign','sheet','navlay','aim','map','settings'])$(id).dataset.theme=t;
  if(VEC.map&&VEC.style!==t){VEC.style=t;VEC.ready=false;F.key='';$('vmap').classList.remove('on');
   VEC.map.once('style.load',()=>{try{vecSetup();if(F.on)followCam()}catch(e){VEC.ready=false}});VEC.map.setStyle(MAPS[t].url,{diff:false})}};
-const pickTheme=v=>{store.set('theme',v||null);$('oTheme').value=v;$('pTheme').value=v;applyTheme()};
+const pickTheme=v=>{store.set('theme',v||null);$('oTheme').value=v;applyTheme()};
 $('oTheme').addEventListener('change',()=>pickTheme($('oTheme').value));
-$('pTheme').addEventListener('change',()=>pickTheme($('pTheme').value));
 const startDrive=()=>{theme='';applyTheme();startGps();$('more').classList.add('hidden');$('plan').classList.add('hidden');$('drive').classList.remove('hidden');$('sheet').classList.add('drive');$('sign').classList.remove('hidden');
  if(!me)me=L.marker(posLL(S.pos).ll,{icon:meIcon,zIndexOffset:1000}).addTo(map);map.setView(posLL(S.pos).ll,16);setFollow($('oFollow').checked);render()};
 const unlock=()=>{wake();try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}};
@@ -962,8 +995,17 @@ setInterval(tick,250);
 if('serviceWorker' in navigator&&window.isSecureContext){navigator.serviceWorker.register('sw.js').catch(()=>{});
  navigator.serviceWorker.ready.then(()=>{$('offl').textContent='✓ הדף והמסלול השמור ייטענו גם בלי אינטרנט (בלי מפה).'})}
 
+/* ---------- settings window: focus goes in, Escape or "close" leaves, focus returns ---------- */
+let setFrom=null;
+const openSettings=from=>{setFrom=from;$('settings').classList.remove('hidden');$('settings').scrollTop=0;$('setClose').focus()};
+const closeSettings=()=>{$('settings').classList.add('hidden');if(setFrom)$(setFrom).focus();setFrom=null};
+$('setBtn').addEventListener('click',()=>openSettings('setBtn'));
+$('setBtn2').addEventListener('click',()=>openSettings('moreBtn'));
+$('setClose').addEventListener('click',closeSettings);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&setFrom)closeSettings()});
+
 /* ---------- restore ---------- */
-$('oTheme').value=$('pTheme').value=store.get('theme')||'';applyTheme();
+$('oTheme').value=store.get('theme')||'';applyTheme();
 $('noToll').checked=avoidToll();$('noToll').addEventListener('change',()=>store.set('notoll',$('noToll').checked?1:null));
 mbxShow();if(mbxToken())map.attributionControl.addAttribution('© Mapbox');
 /* only the local backend answers this; on a static host it fails quietly */
