@@ -970,11 +970,15 @@ const drawState=unc=>{const live=!!G.live;
  $('navlay').classList.toggle('live',live);
  const mpp=156543*Math.cos(rad(posLL(S.pos).ll[0]))/2**(S.v>70?16:17),r=Math.round(Math.max(30,Math.min(110,unc/mpp)));
  $('halo').style.width=$('halo').style.height=2*r+'px'};
-/* speed through a maneuver (km/h): slow down over 80m before it and speed up over 80m after, never stop */
+/* speed through a maneuver (km/h): slow down over 80m before it, then speed up like a car does (constant acceleration),
+   and the same from a standstill after a stop. Never stops by itself. */
 const TURN_V={left:20,right:20,uturn:10,round:25,exitL:60,exitR:60,dest:20};
-const SLOW_M=80,GAIN_M=150;
+const SLOW_M=80,ACC=1.5;/* m/s2, an ordinary city start */
+const ramp=(v0,d)=>Math.sqrt((v0/3.6)**2+2*ACC*Math.max(0,d))*3.6;
 const speedNow=(base=S.v)=>{let v=base;const near=(m,d,len)=>{const tv=m&&TURN_V[m.kind];if(tv&&base>tv)v=Math.min(v,tv+(base-tv)*Math.max(0,Math.min(1,d/len)))};
- const n=RT.M[S.i],p=S.i>0?RT.M[S.i-1]:null;if(n)near(n,n.at-S.pos,SLOW_M);if(p)near(p,S.pos-p.at,GAIN_M);return v};
+ const n=RT.M[S.i],p=S.i>0?RT.M[S.i-1]:null;if(n)near(n,n.at-S.pos,SLOW_M);
+ if(p){const tv=TURN_V[p.kind];if(tv&&base>tv)v=Math.min(v,ramp(tv,S.pos-p.at))}
+ if(S.rampFrom!=null)v=Math.min(v,ramp(5,S.pos-S.rampFrom));return v};
 const passTurn=()=>{if(F.zo){F.zo=0;F.moved=true}const m=RT.M[S.i];S.i++;S.a1=S.a2=S.a0=false;
  if(S.i>=RT.M.length){S.run=false;say('הגעת ליעד')}else{say('עכשיו, '+m.text);autoV()}
  store.set('prog',{i:S.i,pos:S.pos})};
@@ -984,6 +988,7 @@ const tick=()=>{const now=performance.now(),dt=S.last?(now-S.last)/1000:0;S.last
  if(RT&&S.run&&S.i<RT.M.length&&dt<5){if(RT.traffic&&RT.sp&&!S.manual&&!S.hold&&!G.live&&$('oAuto').checked){const v=trafficV(S.pos);if(v&&v!==S.v)setV(v)}
   /* a GPS speed is used as it is. The estimate is still summed up beside it, so the calibration k learns
      how this driver really moves compared with the estimate, and is ready when the GPS drops */
+  if(S.hold)S.rampFrom=S.pos;else if(S.rampFrom!=null&&S.pos-S.rampFrom>600)S.rampFrom=null;
   const mps=S.hold?0:(G.live?S.v:speedNow())/3.6,k=G.live?1:S.k,m=RT.M[S.i];
   S.raw+=(G.live&&!S.hold?speedNow(estKmh())/3.6:mps)*dt;S.segT+=dt;S.pos=Math.min(m.at,S.pos+mps*k*dt);
   const rem=m.at-S.pos,eff=mps*k,t=eff>0?rem/eff:1e9;
