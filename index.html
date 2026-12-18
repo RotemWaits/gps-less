@@ -899,7 +899,7 @@ $('offNo').addEventListener('click',()=>{hideOff();G.offMute=Date.now()+90000});
 const applyRoute=r=>{const wasRun=S.run;lineLeft&&lineLeft.remove();lineDone&&lineDone.remove();lineLeft=lineDone=null;RT=buildRoute(r);useK();store.set('route',r);
  turnLayer.clearLayers();RT.M.forEach(m=>L.circleMarker(m.ll,{radius:5,color:'#fff',weight:2,fillColor:'#00663d',fillOpacity:1}).addTo(turnLayer));
  S.i=0;S.pos=0;S.run=wasRun;resetSeg();drawLines(0);store.set('prog',{i:0,pos:0});loadTL()};
-const rerouteFrom=async(ll,brg=null)=>{hideOff();G.offc=[];G.chain=[];try{const{route,blocked,turnBack}=await findRoute(ll,P.to.ll,brg);applyRoute(route);
+const rerouteFrom=async(ll,brg=null)=>{hideOff();glog('חישוב מחדש: מ־'+ll[0].toFixed(4)+','+ll[1].toFixed(4)+' אל '+P.to.ll[0].toFixed(4)+','+P.to.ll[1].toFixed(4));G.offc=[];G.chain=[];try{const{route,blocked,turnBack}=await findRoute(ll,P.to.ll,brg);applyRoute(route);
   say((turnBack?'צריך להסתובב. ':'')+'חושב מסלול חדש. '+RT.M[0].text);if(turnBack)alertBar('העקיפה מתחילה בכיוון ההפוך — הסתובב כשאפשר ומותר');if(blocked)alertBar('לא נמצאה עקיפה — המסלול עובר בכביש חסום');render()}catch(e){say('חישוב מחדש נכשל');alertBar('חישוב מחדש נכשל — בדוק אינטרנט')}};
 const alertBar=t=>{$('fix').querySelector('span').textContent=t;$('fixYes').classList.add('hidden');$('fix').classList.remove('hidden');setTimeout(()=>{$('fix').classList.add('hidden');$('fixYes').classList.remove('hidden')},3500)};
 
