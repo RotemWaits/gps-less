@@ -87,6 +87,10 @@ h1{font-size:19px;margin:0 0 8px}
 #navlay.live #halo{display:none}
 #attr{position:absolute;right:4px;font-size:12px;background:rgba(255,255,255,.75);color:#333;padding:0 5px;border-radius:4px}
 .spd{display:flex;flex-direction:column-reverse;gap:6px;align-items:center}
+/* the speed limit as on the road sign: the same by day and night */
+#limit{width:54px;height:54px;border-radius:50%;background:#fff;color:#111;border:6px solid #d71920;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:21px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#limit.hidden{display:none}
+#sheet.drive #drive .spd button.sv.over,#sheet.drive[data-theme] #drive .spd button.sv.over{background:#d71920;color:#fff;border-color:#fff}
 #drive .spd button{width:48px;min-height:48px;border-radius:50%;font-size:26px;padding:0}
 .side{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 #drive .side button{min-height:48px;border-radius:24px;padding:4px 12px;font-size:15px;font-weight:700;max-width:118px;line-height:1.2}
@@ -292,6 +296,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
     <button class="manual" data-dv="-10" aria-label="האט">−</button>
     <button class="sv" id="spdBtn" dir="rtl" title="הקשה מחזירה למהירות אוטומטית"><span id="sv">0</span><small id="svl">קמ"ש</small><small id="spm">אוטומטי</small></button>
     <button class="manual" data-dv="10" aria-label="האץ">+</button>
+    <div id="limit" class="hidden" role="img"></div>
    </div>
    <div class="side">
     <button class="gpsonly red" id="blockQuick">כביש חסום</button>
@@ -335,6 +340,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
   <div class="group">
    <label>הכרזה קולית<input type="checkbox" id="oVoice" checked></label>
    <label>הכרזת רמזורים<input type="checkbox" id="oTL" checked></label>
+   <label>התראות מצלמות<input type="checkbox" id="oCam" checked></label>
    <label>מהירות לפי סוג הכביש<input type="checkbox" id="oAuto" checked></label>
    <label>מפה עוקבת<input type="checkbox" id="oFollow" checked></label>
    <label>להשתמש ב־GPS כשהוא אמין<input type="checkbox" id="oGps" checked></label>
@@ -360,6 +366,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="signals.js"></script>
+<script src="cameras.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -600,7 +607,33 @@ const routeBoxes=rt=>{const out=[];let a=0;
  for(let k=1;k<rt.pts.length;k++)if(rt.cum[k]-rt.cum[a]>3000||k===rt.pts.length-1){const seg=rt.pts.slice(a,k+1),la=seg.map(p=>p[0]),lo=seg.map(p=>p[1]);
   out.push([Math.min(...la)-.0005,Math.min(...lo)-.0005,Math.max(...la)+.0005,Math.max(...lo)+.0005]);a=k}
  return out};
-const loadTL=()=>{RT.TL=[];tlLayer.clearLayers();
+/* ---------- speed limits and cameras: OSM snapshots (speeds.js, cameras.js, built by tools/osm-data.js) ---------- */
+const STEP=25,CELL=.002,cellKey=(la,lo)=>Math.round(la/CELL)+':'+Math.round(lo/CELL);
+/* the limit every 25m along the route: the nearest road within 18m that runs the same way (crossing roads don't count) */
+const matchLimits=(rt,data)=>{const want=new Set(),pts=[];for(let at=0;at<=rt.total;at+=STEP){const p=posLL(at);pts.push(p);
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)want.add(cellKey(p.ll[0]+a*CELL,p.ll[1]+b*CELL))}
+ const grid=new Map();for(const w of data){let la=w[1],lo=w[2];for(let i=3;i<w.length;i+=2){const a=[la/1e5,lo/1e5];la+=w[i];lo+=w[i+1];const b=[la/1e5,lo/1e5];
+   const n=Math.max(1,Math.ceil(Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))/CELL*2)),seg=[w[0],a,b];let last='';
+   for(let k=0;k<=n;k++){const key=cellKey(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n);if(key!==last&&want.has(key)){let c=grid.get(key);if(!c)grid.set(key,c=[]);c.push(seg)}last=key}}}
+ const raw=pts.map(p=>{let best=18,v=0;const M=111320,cl=Math.cos(rad(p.ll[0])),h=rad(p.brg),hx=Math.sin(h),hy=Math.cos(h);
+  for(const[sv,a,b]of grid.get(cellKey(p.ll[0],p.ll[1]))||[]){const ax=(a[1]-p.ll[1])*M*cl,ay=(a[0]-p.ll[0])*M,dx=(b[1]-a[1])*M*cl,dy=(b[0]-a[0])*M,l=Math.hypot(dx,dy)||1;
+   if(Math.abs(dx*hx+dy*hy)/l<.85)continue;const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(l*l))),d=Math.hypot(ax+t*dx,ay+t*dy);if(d<best){best=d;v=sv}}return v});
+ /* a single odd sample (a service road beside, a junction) does not change the sign */
+ return raw.map((v,i)=>i>0&&i<raw.length-1&&raw[i-1]===raw[i+1]?raw[i-1]:v)};
+const limitAt=s=>RT&&RT.VL?RT.VL[Math.min(RT.VL.length-1,Math.max(0,Math.round(s/STEP)))]||0:0;
+const matchCams=data=>{const boxes=routeBoxes(RT),out=[];
+ data.filter(c=>boxes.some(b=>c[0]>=b[0]&&c[1]>=b[1]&&c[0]<=b[2]&&c[1]<=b[3])).forEach(c=>{const n=nearestS([c[0],c[1]]);if(n.d<=30)out.push({at:n.s,red:!!c[2],ll:[c[0],c[1]]})});
+ out.sort((a,b)=>a.at-b.at);return out.filter((c,i)=>!i||c.at-out[i-1].at>60)};
+const camLayer=L.layerGroup().addTo(map);
+/* the limits file is large, so it is fetched only once a route is there to match it to */
+let speedsLoading=null;const loadSpeeds=()=>{if(window.SPEED_DATA)return Promise.resolve();if(!document.createElement||!document.head)return Promise.reject();
+ return speedsLoading||(speedsLoading=new Promise((ok,no)=>{const e=document.createElement('script');e.src='speeds.js';e.onload=ok;e.onerror=()=>{speedsLoading=null;no()};document.head.appendChild(e)}))};
+const loadRoadInfo=()=>{const rt=RT;camLayer.clearLayers();S.camA=-1;rt.VL=null;rt.CAM=Array.isArray(window.CAM_DATA)?matchCams(window.CAM_DATA):[];
+ rt.CAM.forEach(c=>L.circleMarker(c.ll,{radius:5,weight:2,color:'#d71920',fillColor:'#fff',fillOpacity:1}).addTo(camLayer));
+ loadSpeeds().then(()=>{if(RT===rt){rt.VL=matchLimits(rt,window.SPEED_DATA);render()}},()=>{})};
+const nextCam=(far)=>{if(!RT||!RT.CAM||!$('oCam').checked)return -1;return RT.CAM.findIndex(c=>c.at>S.pos+5&&c.at-S.pos<=far)};
+
+const loadTL=()=>{loadRoadInfo();RT.TL=[];tlLayer.clearLayers();
  if(!Array.isArray(window.TL_DATA)){tlInfo('רמזורים לא נטענו (חסר signals.js)');return}
  const boxes=routeBoxes(RT);
  setTL(window.TL_DATA.filter(p=>boxes.some(b=>p[0]>=b[0]&&p[1]>=b[1]&&p[0]<=b[2]&&p[1]<=b[3])))};
@@ -748,7 +781,7 @@ $('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.
 let stopAsk=null;
 const stopReset=()=>{clearTimeout(stopAsk);stopAsk=null;$('stopNav').textContent='סיים ניווט'};
 $('stopNav').addEventListener('click',()=>{if(!stopAsk){$('stopNav').textContent='לסיים את הניווט? הקש שוב';stopAsk=setTimeout(stopReset,4000);return}
- stopReset();endAim();setFollow(false);S.run=false;stopGps();gpsSet('off','');$('drive').classList.add('hidden');$('plan').classList.remove('hidden');$('sheet').classList.remove('drive');$('sign').classList.add('hidden');$('recenter').classList.add('hidden');me&&me.remove();me=null;store.set('prog',null);try{lock&&lock.release()}catch(e){}});
+ stopReset();endAim();setFollow(false);S.run=false;stopGps();gpsSet('off','');$('drive').classList.add('hidden');$('plan').classList.remove('hidden');$('sheet').classList.remove('drive');$('sign').classList.add('hidden');$('recenter').classList.add('hidden');me&&me.remove();me=null;camLayer.clearLayers();store.set('prog',null);try{lock&&lock.release()}catch(e){}});
 $('run').addEventListener('click',()=>{S.run=!S.run;S.userPaused=!S.run;S.last=0;if(S.run){unlock();if(S.v===0)autoV()}render()});
 /* turns are passed automatically; these two correct the estimate when it ran ahead */
 const sayNext=()=>{const n=RT.M[S.i];if(n)say(`הבא: בעוד ${spokenD(n.at-S.pos)}, ${n.text}`)};
@@ -1002,7 +1035,8 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  $('tlBtn').textContent=S.hold==='tl'?'עברתי את הרמזור, ממשיך':'עוד לא עברתי את הרמזור';$('tlBtn').classList.toggle('on',S.hold==='tl');
  /* shown only while a turn can still be taken back */
  {const held=S.hold==='turn'||S.hold==='tl',b=backTarget();$('backTurn').classList.toggle('hidden',!held&&!b);$('backTurn').classList.toggle('on',held);$('backTurn').textContent=held?'עברתי':b&&b.kind!=='turn'?'לא עברתי את הרמזור':'לא עברתי את הפנייה'}
- {const j=RT.TL?RT.TL.findIndex(t=>t.at>S.pos+5):-1;$('tln').textContent=j>=0&&S.i<n&&RT.TL[j].at<=RT.M[S.i].at?'רמזור בעוד '+fmtKm(RT.TL[j].at-S.pos):''}
+ {const j=RT.TL?RT.TL.findIndex(t=>t.at>S.pos+5):-1;const c=nextCam(500);$('tln').textContent=c>=0?(RT.CAM[c].red?'📷 מצלמת רמזור בעוד ':'📷 מצלמת מהירות בעוד ')+fmtKm(RT.CAM[c].at-S.pos):j>=0&&S.i<n&&RT.TL[j].at<=RT.M[S.i].at?'רמזור בעוד '+fmtKm(RT.TL[j].at-S.pos):''}
+ {const v=limitAt(S.pos),e=$('limit');e.classList.toggle('hidden',!v);if(v){e.textContent=v;e.setAttribute('aria-label','מהירות מותרת '+v)}$('spdBtn').classList.toggle('over',!!(v&&G.live&&S.v>v+7))}
  if(S.i>=n){sg.className='done';$('arr').innerHTML=svg('dest');$('dist').innerHTML='✓';$('ins').textContent='הגעת ליעד';$('secs').textContent=$('unc').textContent=$('nxt').textContent='';$('segbar').style.width='100%';$('fixPos').classList.add('hidden');return}
  const m=RT.M[S.i],rem=m.at-S.pos,st=S.i?RT.M[S.i-1].at:0,eff=S.v/3.6*(G.live?1:S.k);
  $('arr').innerHTML=svg(m.kind);$('ins').textContent=m.text;$('nxt').textContent=RT.M[S.i+1]?'אחריה: '+RT.M[S.i+1].text:'';
@@ -1047,6 +1081,7 @@ const tick=()=>{const now=performance.now(),dt=S.last?(now-S.last)/1000:0;S.last
   const rem=m.at-S.pos,eff=mps*k,t=eff>0?rem/eff:1e9;
   if(!S.a1&&t<=30&&rem>150){S.a1=true;say(`בעוד ${spokenD(rem)}, ${m.text}`)}
   if(!S.a2&&t<=7&&rem>0){S.a2=true;say(m.text)}
+  {const c=nextCam(400);if(c>=0&&c!==S.camA){S.camA=c;say((RT.CAM[c].red?'מצלמת רמזור':'מצלמת מהירות')+' בעוד '+spokenD(RT.CAM[c].at-S.pos))}}
   if(RT.TL&&$('oTL').checked&&!S.hold){const j=RT.TL.findIndex(t=>t.at>S.pos+40);if(j>=0&&j!==S.tlA&&RT.TL[j].at<=m.at){const d=RT.TL[j].at-S.pos;if(d<=250){S.tlA=j;if(rem>350)say('רמזור בעוד '+spokenD(d))}}}
   store.set('prog',{i:S.i,pos:S.pos});
   if(rem<=0.5&&!S.hold)passTurn()}
@@ -1081,7 +1116,7 @@ const originFromPhone=()=>{const before=P.from,put=(ll,label)=>{if(P.from!==befo
  navigator.geolocation.getCurrentPosition(p=>{const c=p.coords,ll=[c.latitude,c.longitude];
   if(inIL(ll[0],ll[1])&&c.accuracy<=1000){store.set('last',{ll,t:Date.now()});put(ll,'המיקום שלי')}else last()},last,{enableHighAccuracy:true,timeout:9000,maximumAge:30000})};
 const newTrip=()=>{$('resume').classList.add('hidden');store.set('prog',null);store.set('route',null);RT=null;lineLeft&&lineLeft.remove();lineDone&&lineDone.remove();lineLeft=lineDone=null;
- turnLayer.clearLayers();tlLayer.clearLayers();mTo&&mTo.remove();mTo=null;P.to=null;$('qTo').value='';store.set('pts',P);$('sum').classList.add('hidden');$('go').classList.add('hidden');originFromPhone()};
+ turnLayer.clearLayers();tlLayer.clearLayers();camLayer.clearLayers();mTo&&mTo.remove();mTo=null;P.to=null;$('qTo').value='';store.set('pts',P);$('sum').classList.add('hidden');$('go').classList.add('hidden');originFromPhone()};
 let pending=null;
 $('resNo').addEventListener('click',newTrip);
 $('resYes').addEventListener('click',()=>{$('resume').classList.add('hidden');if(!pending)return;unlock();S.i=pending.i;S.pos=S.sync=pending.pos;pending=null;startDrive()});
