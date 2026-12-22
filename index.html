@@ -99,7 +99,10 @@ h1{font-size:19px;margin:0 0 8px}
 #drive .pre button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:500;line-height:1.15;padding:0}
 #drive .pre b{font-size:22px}
 #drive .pre button.sel{background:var(--asphalt);color:#fff}
-.row2{display:flex;gap:8px}.row2 button{flex:1}
+.row2{display:flex;gap:8px}
+#resume{position:fixed;inset:0;z-index:800;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#resume.hidden{display:none}
+#resume>div{background:var(--bg);color:var(--ink);border-radius:18px;padding:18px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;font-size:18px}.row2 button{flex:1}
 #aim{position:fixed;inset:0;z-index:660;pointer-events:none;font-family:'IBM Plex Sans Hebrew',Heebo,sans-serif}
 #aim svg{position:absolute;left:50%;top:50%;width:46px;height:56px;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
 #aim .aimbar{position:absolute;bottom:0;inset-inline:0;max-width:560px;margin-inline:auto;pointer-events:auto;background:#FBFCFA;color:#1E2428;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.3);padding:14px 12px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap}
@@ -122,7 +125,7 @@ h1{font-size:19px;margin:0 0 8px}
 .stats{display:flex;gap:16px;font-size:14px}
 /* trusted GPS: the manual corrections are hidden (blocked road, off route, pause and stop stay) */
 .gpsonly{display:none}
-#drive.gpsauto .pre,#drive.gpsauto #halt,#drive.gpsauto #m100,#drive.gpsauto #p100,#drive.gpsauto #backTurn,#drive.gpsauto #fixPos,#drive.gpsauto #fixMore,#drive.gpsauto #tlBtn{display:none}
+#drive.gpsauto .pre,#drive.gpsauto #halt,#drive.gpsauto #m100,#drive.gpsauto #p100,#drive.gpsauto #backTurn,#drive.gpsauto #back100,#drive.gpsauto #fixPos,#drive.gpsauto #fixMore,#drive.gpsauto #tlBtn{display:none}
 #drive.gpsauto button.gpsonly{display:block}
 #drive.gpsauto .spd button[data-dv]{display:none}
 #drive:not(.paused) #run{display:none}
@@ -262,14 +265,17 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 
 <div id="off" class="hidden"><span>נראה שסטית מהמסלול. לחשב מסלול מחדש?</span><button class="b pri" id="offYes">כן, חשב</button><button class="b" id="offNo">לא</button></div>
 
+<div id="resume" class="hidden" role="dialog" aria-modal="true" aria-label="נסיעה פתוחה"><div><b>יש נסיעה פתוחה</b><span id="resTo"></span>
+ <button class="b pri" id="resYes">להמשיך בנסיעה הקיימת</button><button class="b" id="resNo">ליצור נסיעה חדשה</button></div></div>
+
 <div id="sheet">
  <!-- PLAN -->
  <section id="plan">
   <div class="head"><h1>ניווט ללא GPS</h1><button class="b" id="setBtn">הגדרות</button></div>
-  <div class="field"><input id="qFrom" placeholder="מוצא — כתובת או מקום" autocomplete="off"><button class="b" data-search="from">חפש</button></div>
-  <div class="chips"><button class="b" data-pick="from">📍 בחר מוצא על המפה</button><button class="b" id="devLoc">נסה מיקום מהמכשיר</button></div>
-  <div class="field"><input id="qTo" placeholder="יעד — כתובת או מקום" autocomplete="off"><button class="b" data-search="to">חפש</button></div>
-  <div class="chips"><button class="b" data-pick="to">🏁 בחר יעד על המפה</button></div>
+  <div class="field"><input id="qFrom" placeholder="מוצא — כתובת, מקום או קואורדינטות" autocomplete="off"><button class="b" data-search="from">חפש</button></div>
+  <div class="chips"><button class="b" data-pick="from">📍 בחר מוצא על המפה</button><button class="b" id="devLoc">נסה מיקום מהמכשיר</button><button class="b" data-copy="from" aria-label="העתק את קואורדינטות המוצא">העתק מיקום</button></div>
+  <div class="field"><input id="qTo" placeholder="יעד — כתובת, מקום או קואורדינטות" autocomplete="off"><button class="b" data-search="to">חפש</button></div>
+  <div class="chips"><button class="b" data-pick="to">🏁 בחר יעד על המפה</button><button class="b" data-copy="to" aria-label="העתק את קואורדינטות היעד">העתק מיקום</button></div>
   <ul class="res hidden" id="res"></ul>
   <div class="msg" id="pmsg"></div>
   <button class="b pri" id="route" style="width:100%;margin-top:8px">חשב מסלול</button>
@@ -283,14 +289,15 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
  <section id="drive" class="hidden paused">
   <div class="float">
    <div class="spd">
-    <button class="manual" data-dv="-5" aria-label="האט">−</button>
+    <button class="manual" data-dv="-10" aria-label="האט">−</button>
     <button class="sv" id="spdBtn" dir="rtl" title="הקשה מחזירה למהירות אוטומטית"><span id="sv">0</span><small id="svl">קמ"ש</small><small id="spm">אוטומטי</small></button>
-    <button class="manual" data-dv="5" aria-label="האץ">+</button>
+    <button class="manual" data-dv="10" aria-label="האץ">+</button>
    </div>
    <div class="side">
     <button class="gpsonly red" id="blockQuick">כביש חסום</button>
     <button id="devGps" class="hidden">בטל GPS</button>
     <button id="recenter" class="hidden">חזרה לניווט</button>
+    <button class="manual" id="back100">100 מ' אחורה</button>
     <button class="manual hidden" id="backTurn">לא עברתי את הפנייה</button>
     <button class="manual hidden" id="fixPos">תקן מיקום</button>
    </div>
@@ -514,7 +521,12 @@ const setPt=(which,ll,label)=>{P[which]={ll,label};const inp=which==='from'?$('q
 let resFor=null,lastRes=[];
 document.querySelectorAll('[data-search]').forEach(b=>b.addEventListener('click',()=>doSearch(b.dataset.search)));
 $('qFrom').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch('from')});$('qTo').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch('to')});
-const doSearch=async which=>{const q=(which==='from'?$('qFrom'):$('qTo')).value.trim();if(!q)return;pmsg('מחפש…');
+/* "32.1234, 34.5678" (latitude first, as map apps copy it) */
+const coordsOf=q=>{const m=/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}\.\d+)\s*$/.exec(q);return m?[+m[1],+m[2]]:null};
+const copyPt=async which=>{const p=P[which];if(!p){pmsg('אין עדיין נקודה להעתקה.',1);return}const t=p.ll[0].toFixed(6)+', '+p.ll[1].toFixed(6);
+ try{await navigator.clipboard.writeText(t);pmsg('הועתק: '+t)}catch(e){pmsg('קואורדינטות: '+t)}};
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>copyPt(b.dataset.copy)));
+const doSearch=async which=>{const q=(which==='from'?$('qFrom'):$('qTo')).value.trim();if(!q)return;const at=coordsOf(q);if(at){if(!inIL(at[0],at[1])){pmsg('הקואורדינטות מחוץ לישראל.',1);return}setPt(which,at,q);map.setView(at,16);pmsg('');return}pmsg('מחפש…');
  try{lastRes=await geocode(q);resFor=which;if(!lastRes.length){pmsg('לא נמצא. נסה ניסוח אחר, או בחר על המפה.',1);return}pmsg('');
   $('res').innerHTML=lastRes.map((r,i)=>`<li><button data-i="${i}">${esc(r.name)}<br><small>${esc(r.sub)}</small></button></li>`).join('');$('res').classList.remove('hidden')}
  catch(e){pmsg('אין חיבור לשירות החיפוש. בדוק אינטרנט, או בחר נקודה על המפה.',1)}};
@@ -595,11 +607,13 @@ const loadTL=()=>{RT.TL=[];tlLayer.clearLayers();
 
 /* ---------- drive state ---------- */
 let S={i:0,pos:0,sync:0,raw:0,segT:0,k:store.get('k')||1,cal:store.get('k')?1:0,v:0,run:false,nudged:false,a1:false,a2:false,a0:false,last:0,followPause:0,hold:false,tlA:-1};
-const PRESETS=[['פקק',15],['עיר',35],['בין־עירוני',80],['מהיר',100]];
+const PRESETS=[['פקק',20],['עיר',40],['בין־עירוני',80],['מהיר',100]];
 $('pre').innerHTML=PRESETS.map(p=>`<button data-v="${p[1]}">${p[0]}<b>${p[1]}</b></button>`).join('');
 const setV=v=>{S.v=Math.max(0,Math.min(140,Math.round(v)));$('sv').textContent=S.v;document.querySelectorAll('#pre button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===S.v))};
 $('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(S.manual&&S.v===+b.dataset.v){S.manual=false;autoV()}else{setV(+b.dataset.v);S.manual=true}});
-document.querySelectorAll('[data-dv]').forEach(b=>b.addEventListener('click',()=>{setV(S.v+ +b.dataset.dv);S.manual=true}));
+document.querySelectorAll('[data-dv]').forEach(b=>b.addEventListener('click',()=>{stepV(+b.dataset.dv);S.manual=true}));
+/* to the next round ten in that direction: 35 goes to 40 or 30 */
+const stepV=d=>setV(d>0?Math.floor(S.v/10)*10+10:Math.ceil(S.v/10)*10-10);
 const autoV=()=>{if(!G.live&&!S.manual&&$('oAuto').checked&&RT&&RT.M[S.i])setV(roadKmh(RT.M[S.i]))};
 const MIN_AUTO=30,roadKmh=m=>Math.max(MIN_AUTO,Math.round(m.spd*3.6*spdF()/5)*5);
 const spdF=()=>RT.traffic?1:0.8,kKey=()=>RT&&RT.traffic?'kt':'k';
@@ -617,7 +631,10 @@ const gpsMode=()=>{const live=gpsLive();
  if(live!==!!G.live){G.live=live;
   if(live){G.liveAt=Date.now();S.manual=false;S.sync=S.pos;S.raw=0;S.segT=0;S.nudged=false}
   else if(RT&&RT.M[S.i]&&$('oAuto').checked)setV(estKmh())}
- G.autoUI=live&&Date.now()-G.liveAt>=5000;
+ /* at the start of a drive the manual buttons stay away while the first fix is awaited (up to 10s); if none that can be
+    trusted arrives, they appear */
+ const starting=Date.now()<G.graceUntil;
+ G.autoUI=live?Date.now()-G.liveAt>=5000||G.liveAt<G.graceUntil:starting&&G.watch!==null&&(G.status==='suspect'||G.status==='ok');
  $('drive').classList.toggle('gpsauto',G.autoUI)};
 
 let heVoice=null;const pv=()=>{try{heVoice=speechSynthesis.getVoices().find(v=>/^(he|iw)/i.test(v.lang))||null}catch(e){}};try{speechSynthesis.onvoiceschanged=pv;pv()}catch(e){}
@@ -688,7 +705,7 @@ const onFix=p=>{const c=p.coords,now=Date.now(),ll=[c.latitude,c.longitude],acc=
  G.chain.push({s,t:fix.t});if(G.chain.length>5)G.chain.shift();const ch=G.chain;
  const consistent=(G.cont||ch.length>=3)&&ch.every((x,j)=>!j||(x.s>=ch[j-1].s-30&&Math.abs(x.s-ch[j-1].s)/Math.max(.5,(x.t-ch[j-1].t)/1000)*3.6<200));
  if(!consistent){G.trusted=false;gpsSet('suspect','בודק אמינות…');return}
- G.trusted=true;G.cont=true;gpsSet('ok','');if($('oGps').checked)applyGps(s,c.speed)};
+ G.trusted=true;G.cont=true;gpsSet('ok','');if(Date.now()-(G.lastSaved||0)>30000){G.lastSaved=Date.now();store.set('last',{ll,t:G.lastSaved})}if($('oGps').checked)applyGps(s,c.speed)};
 const applyGps=(s,spd)=>{S.pos=s;S.anchor=s;gpsMode();
  /* some devices give no speed: take it from the last trusted positions */
  if(spd==null||!(spd>=0&&isFinite(spd))){const a=G.chain[0],b=G.chain[G.chain.length-1];spd=a&&b.t>a.t?Math.max(0,(b.s-a.s)/(b.t-a.t)*1000):null}
@@ -723,10 +740,10 @@ const applyTheme=()=>{const t=themeNow();if(t===theme)return;theme=t;
   VEC.map.once('style.load',()=>{try{vecSetup();if(F.on)followCam()}catch(e){VEC.ready=false}});VEC.map.setStyle(MAPS[t].url,{diff:false})}};
 const pickTheme=v=>{store.set('theme',v||null);$('oTheme').value=v;applyTheme()};
 $('oTheme').addEventListener('change',()=>pickTheme($('oTheme').value));
-const startDrive=()=>{theme='';applyTheme();startGps();$('more').classList.add('hidden');$('plan').classList.add('hidden');$('drive').classList.remove('hidden');$('sheet').classList.add('drive');$('sign').classList.remove('hidden');
+const startDrive=()=>{theme='';applyTheme();startGps();G.graceUntil=Date.now()+10000;gpsMode();$('more').classList.add('hidden');$('plan').classList.add('hidden');$('drive').classList.remove('hidden');$('sheet').classList.add('drive');$('sign').classList.remove('hidden');
  if(!me)me=L.marker(posLL(S.pos).ll,{icon:meIcon,zIndexOffset:1000}).addTo(map);map.setView(posLL(S.pos).ll,16);setFollow($('oFollow').checked);render()};
 const unlock=()=>{wake();try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}};
-$('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.manual=false;S.i=0;S.pos=0;S.run=false;setV(0);resetSeg();store.set('prog',{i:0,pos:0});startDrive()});
+$('go').addEventListener('click',()=>{unlock();clearOpts();S.userPaused=false;S.manual=false;S.i=0;S.pos=0;S.rampFrom=null;S.run=false;setV(0);resetSeg();store.set('prog',{i:0,pos:0});startDrive()});
 /* one slip must not throw the drive away: the first tap asks, a second one within 4 seconds ends it */
 let stopAsk=null;
 const stopReset=()=>{clearTimeout(stopAsk);stopAsk=null;$('stopNav').textContent='סיים ניווט'};
@@ -742,21 +759,30 @@ const confirmTurn=()=>{if(!RT)return;const p=S.i>0?RT.M[S.i-1]:null,n=RT.M[S.i];
  if(S.i>=RT.M.length){S.run=false;say('הגעת ליעד')}else sayNext();render()};
 const canGoBack=()=>!!RT&&S.hold!=='turn'&&S.i>0&&S.pos-RT.M[S.i-1].at<=400;
 const backTurn=()=>{if(!canGoBack())return;S.i--;S.pos=RT.M[S.i].at;S.anchor=S.pos;S.nudged=true;S.hold='turn';S.a1=S.a2=S.a0=true;autoV();store.set('prog',{i:S.i,pos:S.pos});render()};
-/* one button, two steps: take the turn back, then say it was taken */
-$('backTurn').addEventListener('click',()=>{if(S.hold==='turn')confirmTurn();else backTurn()});
-const nudge=d=>{if(!RT||S.i>=RT.M.length)return;const lo=S.i?RT.M[S.i-1].at:0;S.pos=Math.max(lo,Math.min(RT.M[S.i].at,S.pos+d));S.nudged=true;if(d<0)S.a0=false;render()};
+/* one button, two steps: take back what the estimate passed, then say it was passed. That is the last turn, or the last
+   traffic light if it was passed after it; a turn that has a light is called a light and returns to the light */
+const LIGHT_AT_TURN=35,LIGHT_BACK=150;
+const backTarget=()=>{if(!RT||S.hold)return null;const turn=canGoBack()?RT.M[S.i-1]:null,tl=RT.TL||[];
+ const own=turn&&tl.find(t=>Math.abs(t.at-turn.at)<=LIGHT_AT_TURN);if(own)return{kind:'turnLight',at:Math.min(own.at,turn.at)};
+ const l=[...tl].reverse().find(t=>t.at<=S.pos&&S.pos-t.at<=LIGHT_BACK);if(l&&(!turn||l.at>turn.at))return{kind:'light',at:l.at};
+ return turn?{kind:'turn'}:null};
+const takeBack=()=>{const b=backTarget();if(!b)return;
+ if(b.kind==='light'){S.pos=S.anchor=b.at;S.nudged=true;S.hold='tl';render();return}
+ backTurn();if(b.kind==='turnLight'){S.pos=S.anchor=b.at;store.set('prog',{i:S.i,pos:S.pos});render()}};
+$('backTurn').addEventListener('click',()=>{if(S.hold==='turn')confirmTurn();else if(S.hold==='tl'){S.hold=false;render()}else takeBack()});
+const nudge=d=>{if(!RT||S.i>=RT.M.length)return;if(d<0)S.rampFrom=null;const lo=S.i?RT.M[S.i-1].at:0;S.pos=Math.max(lo,Math.min(RT.M[S.i].at,S.pos+d));S.nudged=true;if(d<0)S.a0=false;render()};
 $('tlBtn').addEventListener('click',()=>{if(!RT||S.hold==='turn')return;if(S.hold){S.hold=false;render();return}
  const lim=S.i<RT.M.length?RT.M[S.i].at:RT.total;let best=null;
  (RT.TL||[]).forEach(t=>{const d=Math.abs(t.at-S.pos);if(t.at<=lim+5&&d<=150&&(!best||d<best.d))best={d,at:t.at}});
  if(best){S.pos=Math.min(lim,best.at);S.anchor=S.pos;S.nudged=true}
  S.hold='tl';render()});
-$('halt').addEventListener('click',()=>{if(S.v>0){S.haltV=S.v;S.haltManual=S.manual;setV(0);S.manual=true}else{S.manual=!!S.haltManual;setV(S.haltV||35);autoV()}render()});
+$('halt').addEventListener('click',()=>{if(S.v>0){S.haltV=S.v;S.haltManual=S.manual;setV(0);S.manual=true}else{S.manual=!!S.haltManual;setV(S.haltV||40);autoV()}render()});
 $('spdBtn').addEventListener('click',()=>{if(G.live||!S.manual)return;S.manual=false;autoV();render()});
 $('moreBtn').addEventListener('click',()=>$('more').classList.remove('hidden'));
 $('more').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!(b.id==='stopNav'&&stopAsk))$('more').classList.add('hidden')});
 $('pauseBtn').addEventListener('click',()=>{if(S.run)$('run').click()});
 $('blockQuick').addEventListener('click',()=>$('blockBtn').click());
-$('m100').addEventListener('click',()=>nudge(-100));$('p100').addEventListener('click',()=>nudge(100));
+$('m100').addEventListener('click',()=>nudge(-100));$('back100').addEventListener('click',()=>nudge(-100));$('p100').addEventListener('click',()=>nudge(100));
 /* ---------- navigation view: heading up, the car fixed low on the screen, as in the familiar map apps ----------
    The map element is made a large square around that point and rotated. Touching it leaves this view (flat map,
    north up, so taps land where they should); it comes back by itself after a while. */
@@ -929,7 +955,7 @@ $('offYes').addEventListener('click',()=>{const p=G.offAt;hideOff();if(p)reroute
 $('offNo').addEventListener('click',()=>{hideOff();G.offMute=Date.now()+90000});
 const applyRoute=r=>{const wasRun=S.run;lineLeft&&lineLeft.remove();lineDone&&lineDone.remove();lineLeft=lineDone=null;RT=buildRoute(r);useK();store.set('route',r);
  turnLayer.clearLayers();RT.M.forEach(m=>L.circleMarker(m.ll,{radius:5,color:'#fff',weight:2,fillColor:'#00663d',fillOpacity:1}).addTo(turnLayer));
- S.i=0;S.pos=0;S.run=wasRun;resetSeg();drawLines(0);store.set('prog',{i:0,pos:0});loadTL()};
+ S.i=0;S.pos=0;S.rampFrom=null;S.run=wasRun;resetSeg();drawLines(0);store.set('prog',{i:0,pos:0});loadTL()};
 const rerouteFrom=async(ll,brg=null)=>{hideOff();glog('חישוב מחדש: מ־'+ll[0].toFixed(4)+','+ll[1].toFixed(4)+' אל '+P.to.ll[0].toFixed(4)+','+P.to.ll[1].toFixed(4));G.offc=[];G.chain=[];try{const{route,blocked,turnBack}=await findRoute(ll,P.to.ll,brg);applyRoute(route);
   say((turnBack?'צריך להסתובב. ':'')+'חושב מסלול חדש. '+RT.M[0].text);if(turnBack)alertBar('העקיפה מתחילה בכיוון ההפוך — הסתובב כשאפשר ומותר');if(blocked)alertBar('לא נמצאה עקיפה — המסלול עובר בכביש חסום');render()}catch(e){say('חישוב מחדש נכשל');alertBar('חישוב מחדש נכשל — בדוק אינטרנט')}};
 const alertBar=t=>{$('fix').querySelector('span').textContent=t;$('fixYes').classList.add('hidden');$('fix').classList.remove('hidden');setTimeout(()=>{$('fix').classList.add('hidden');$('fixYes').classList.remove('hidden')},3500)};
@@ -975,7 +1001,7 @@ const render=()=>{if(!RT||$('drive').classList.contains('hidden'))return; /* the
  $('tEta').textContent=S.i>=n?'—':new Date(Date.now()+etaSec()*1000).toTimeString().slice(0,5);
  $('tlBtn').textContent=S.hold==='tl'?'עברתי את הרמזור, ממשיך':'עוד לא עברתי את הרמזור';$('tlBtn').classList.toggle('on',S.hold==='tl');
  /* shown only while a turn can still be taken back */
- {const held=S.hold==='turn';$('backTurn').classList.toggle('hidden',!held&&!canGoBack());$('backTurn').classList.toggle('on',held);$('backTurn').textContent=held?'עברתי':'לא עברתי את הפנייה'}
+ {const held=S.hold==='turn'||S.hold==='tl',b=backTarget();$('backTurn').classList.toggle('hidden',!held&&!b);$('backTurn').classList.toggle('on',held);$('backTurn').textContent=held?'עברתי':b&&b.kind!=='turn'?'לא עברתי את הרמזור':'לא עברתי את הפנייה'}
  {const j=RT.TL?RT.TL.findIndex(t=>t.at>S.pos+5):-1;$('tln').textContent=j>=0&&S.i<n&&RT.TL[j].at<=RT.M[S.i].at?'רמזור בעוד '+fmtKm(RT.TL[j].at-S.pos):''}
  if(S.i>=n){sg.className='done';$('arr').innerHTML=svg('dest');$('dist').innerHTML='✓';$('ins').textContent='הגעת ליעד';$('secs').textContent=$('unc').textContent=$('nxt').textContent='';$('segbar').style.width='100%';$('fixPos').classList.add('hidden');return}
  const m=RT.M[S.i],rem=m.at-S.pos,st=S.i?RT.M[S.i-1].at:0,eff=S.v/3.6*(G.live?1:S.k);
@@ -1015,7 +1041,7 @@ const tick=()=>{const now=performance.now(),dt=S.last?(now-S.last)/1000:0;S.last
  if(RT&&S.run&&S.i<RT.M.length&&dt<5){if(RT.traffic&&RT.sp&&!S.manual&&!S.hold&&!G.live&&$('oAuto').checked){const v=trafficV(S.pos);if(v&&v!==S.v)setV(v)}
   /* a GPS speed is used as it is. The estimate is still summed up beside it, so the calibration k learns
      how this driver really moves compared with the estimate, and is ready when the GPS drops */
-  if(S.hold)S.rampFrom=S.pos;else if(S.rampFrom!=null&&S.pos-S.rampFrom>600)S.rampFrom=null;
+  if(S.hold)S.rampFrom=S.pos;else if(S.rampFrom!=null&&(S.pos-S.rampFrom>600||S.pos<S.rampFrom-1))S.rampFrom=null;
   const mps=S.hold?0:(G.live?S.v:speedNow())/3.6,k=G.live?1:S.k,m=RT.M[S.i];
   S.raw+=(G.live&&!S.hold?speedNow(estKmh())/3.6:mps)*dt;S.segT+=dt;S.pos=Math.min(m.at,S.pos+mps*k*dt);
   const rem=m.at-S.pos,eff=mps*k,t=eff>0?rem/eff:1e9;
@@ -1047,7 +1073,21 @@ mbxShow();if(mbxToken())map.attributionControl.addAttribution('© Mapbox');
 /* only the local backend answers this; on a static host it fails quietly */
 fetchT('api/config',3000).then(c=>{if(c&&c.mapbox){serverMbx=true;mbxShow();map.attributionControl.addAttribution('© Mapbox')}}).catch(()=>{});
 const sp=store.get('pts');if(sp){if(sp.from)setPt('from',sp.from.ll,sp.from.label);if(sp.to)setPt('to',sp.to.ll,sp.to.label)}
-const sr=store.get('route');if(sr&&sp&&sp.to){try{loadRoute(sr);const pg=store.get('prog');if(pg&&pg.pos>0){S.i=pg.i;S.pos=pg.pos;S.sync=pg.pos;startDrive()}}catch(e){}}
+/* the phone's position as the starting point; with none, the last one that was known. A choice the driver already made
+   while this was waiting is left alone */
+const originFromPhone=()=>{const before=P.from,put=(ll,label)=>{if(P.from!==before)return;setPt('from',ll,label);map.setView(ll,14)};
+ const last=()=>{const l=store.get('last');if(l)put(l.ll,'המיקום האחרון שלי')};
+ if(typeof navigator==='undefined'||!navigator.geolocation||!navigator.geolocation.getCurrentPosition){last();return}
+ navigator.geolocation.getCurrentPosition(p=>{const c=p.coords,ll=[c.latitude,c.longitude];
+  if(inIL(ll[0],ll[1])&&c.accuracy<=1000){store.set('last',{ll,t:Date.now()});put(ll,'המיקום שלי')}else last()},last,{enableHighAccuracy:true,timeout:9000,maximumAge:30000})};
+const newTrip=()=>{$('resume').classList.add('hidden');store.set('prog',null);store.set('route',null);RT=null;lineLeft&&lineLeft.remove();lineDone&&lineDone.remove();lineLeft=lineDone=null;
+ turnLayer.clearLayers();tlLayer.clearLayers();mTo&&mTo.remove();mTo=null;P.to=null;$('qTo').value='';store.set('pts',P);$('sum').classList.add('hidden');$('go').classList.add('hidden');originFromPhone()};
+let pending=null;
+$('resNo').addEventListener('click',newTrip);
+$('resYes').addEventListener('click',()=>{$('resume').classList.add('hidden');if(!pending)return;unlock();S.i=pending.i;S.pos=S.sync=pending.pos;pending=null;startDrive()});
+const sr=store.get('route');let open=false;
+if(sr&&sp&&sp.to){try{loadRoute(sr);const pg=store.get('prog');if(pg&&pg.pos>0&&pg.i<RT.M.length){open=true;pending=pg;$('resTo').textContent='אל '+(sp.to.label||'היעד');$('resume').classList.remove('hidden')}}catch(e){}}
+if(!open)originFromPhone();
 }
 </script>
 </body>
