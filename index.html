@@ -135,6 +135,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
 .note{font-size:12px;color:var(--mut);margin-top:8px}
 @media(min-width:900px){#sheet{inset-inline:auto 12px;bottom:12px;border-radius:18px;width:420px;max-height:calc(100vh - 24px)}#sign{inset-inline:auto 12px;width:420px;margin:0}#sheet.drive{width:420px}#recenter{bottom:20px;inset-inline-start:auto;inset-inline-end:444px}}
 #alts button.sel{border:2px solid var(--g);background:var(--soft)}
+#alts li.more{padding:8px 14px;font-size:14px;opacity:.75}
 /* ---------- day and night themes of the driving screens (design/directions.html, 2 and 3) ---------- */
 #sign[data-theme=day],#sheet.drive[data-theme=day],#navlay[data-theme=day],#aim[data-theme=day]{--asphalt:#12343B;--concrete:#E4F1EF;--paper:#fff;--sgreen:#0B6E70;--syellow:#FFE3A8;--sblue:#1D5FA8;--sred:#B3261E}
 #sign[data-theme=night],#sheet.drive[data-theme=night],#navlay[data-theme=night],#aim[data-theme=night]{--asphalt:#EEF2FA;--concrete:#0E1526;--paper:#1D2942;--sgreen:#38E1D6;--syellow:#FFB547;--sblue:#7FB2FF;--sred:#FF6B70}
@@ -524,25 +525,43 @@ $('devLoc').addEventListener('click',()=>{if(!navigator.geolocation){pmsg('המ�
   setPt('from',[la,lo],`המיקום שלי (±${Math.round(ac)} מ')`);map.setView([la,lo],15);pmsg(ac>500?'המיקום לא מדויק. בדוק על המפה שהנקודה נכונה, ואם לא — בחר ידנית.':'')},
   ()=>pmsg('לא התקבל מיקום. בחר מוצא ידנית.',1),{enableHighAccuracy:false,timeout:9000,maximumAge:60000})});
 
-$('route').addEventListener('click',async()=>{if(!P.from||!P.to){pmsg('בחר מוצא ויעד.',1);return}pmsg('מחשב מסלול…');
- try{const{route:r,blocked,options}=await findRoute(P.from.ll,P.to.ll,null);opts=options?.length?options.slice(0,3):[r];if(avoidToll())opts.sort((a,b)=>!!tollOf(a)-!!tollOf(b));optBlocked=blocked;chooseRoute(0)}catch(e){pmsg('חישוב המסלול נכשל: '+e.message+'. בדוק אינטרנט ונסה שוב.',1)}});
+$('route').addEventListener('click',async()=>{if(!P.from||!P.to){pmsg('בחר מוצא ויעד.',1);return}pmsg('מחשב מסלול…');moreJob++;moreBusy=false;
+ try{const{route:r,blocked,options}=await findRoute(P.from.ll,P.to.ll,null);opts=options?.length?options.slice(0,3):[r];if(avoidToll())opts.sort((a,b)=>!!tollOf(a)-!!tollOf(b));optBlocked=blocked;optTapped=false;moreBusy=false;chooseRoute(0);moreRoutes()}catch(e){pmsg('חישוב המסלול נכשל: '+e.message+'. בדוק אינטרנט ונסה שוב.',1)}});
 /* ---------- several routes to choose from, before driving ---------- */
-let opts=[],optBlocked=false;
+/* the extra options are searched one request a second and are dropped if the driver moves on */
+let opts=[],optBlocked=false,optSel=0,moreJob=0,optTapped=false,moreBusy=false;
 const altLayer=L.layerGroup().addTo(map);
-const clearOpts=()=>{opts=[];altLayer.clearLayers();$('alts').classList.add('hidden')};
+const clearOpts=()=>{opts=[];moreJob++;altLayer.clearLayers();$('alts').classList.add('hidden')};
 /* the two longest roads of a route, to tell the options apart */
 const viaName=r=>{const m={};r.legs.forEach(l=>l.steps.forEach(s=>{const n=String(s.name||s.ref||'').split(';')[0].trim();if(n)m[n]=(m[n]||0)+s.distance}));
- return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([n])=>/^d+$/.test(n)?'כביש '+n:n).join(', ')};
+ return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([n])=>/^\d+$/.test(n)?'כביש '+n:n).join(', ')};
 const optInfo=r=>{const keep=RT;RT=buildRoute(r);
  const o={sec:etaSec(0,0),toll:RT.toll,m:RT.total,jam:RT.jams.reduce((t,j)=>t+RT.cum[j.b]-RT.cum[j.a],0),closed:RT.closed,via:viaName(r)};RT=keep;return o};
-const chooseRoute=i=>{const r=opts[i];loadRoute(r);store.set('route',r);
+const chooseRoute=i=>{const r=opts[i];optSel=i;loadRoute(r);store.set('route',r);
  pmsg(optBlocked?'לא נמצאה עקיפה: המסלול עובר בכביש שסימנת כחסום.':RT.toll&&avoidToll()?'לא נמצא מסלול בלי כביש אגרה ('+RT.toll.names.join(', ')+'). '+(mbxToken()?'':'השרת החינמי לא יודע להימנע מאגרה; עם מפתח Mapbox זה אפשרי.'):mbxErr?'Mapbox לא זמין ('+mbxErr+'). חושב מסלול בלי תנועה.':RT.closed?'שים לב: Mapbox מדווח על קטע חסום במסלול.':'',optBlocked||mbxErr||RT.closed||(RT.toll&&avoidToll()));
- altLayer.clearLayers();$('alts').classList.toggle('hidden',opts.length<2);if(opts.length<2)return;
+ drawOpts()};
+const drawOpts=()=>{const i=optSel;altLayer.clearLayers();$('alts').classList.toggle('hidden',opts.length<2&&!moreBusy);if(opts.length<2&&!moreBusy)return;
  const info=opts.map(optInfo),best=Math.min(...info.map(x=>x.sec));
  opts.forEach((o,j)=>{if(j===i)return;const line=L.polyline(o.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#5f7490',weight:6,opacity:.75}).addTo(altLayer);
   line.on('click',e=>{L.DomEvent.stopPropagation(e);chooseRoute(j)});line.bringToBack()});
- $('alts').innerHTML=info.map((x,j)=>`<li><button data-r="${j}" class="${j===i?'sel':''}"><b>${Math.round(x.sec/60)} דק'</b> · ${fmtKm(x.m)}${x.sec===best?' · המהיר':''}<br><small>${esc(x.via?'דרך '+x.via:'מסלול '+(j+1))}${x.jam?' · '+fmtKm(x.jam)+' בעומס':''}${x.toll?' · 💰 '+x.toll.names.join(', '):''}${x.closed?' · ⛔ קטע חסום':''}</small></button></li>`).join('')};
-$('alts').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b)chooseRoute(+b.dataset.r)});
+ $('alts').innerHTML=info.map((x,j)=>`<li><button data-r="${j}" class="${j===i?'sel':''}"><b>${Math.round(x.sec/60)} דק'</b> · ${fmtKm(x.m)}${x.sec===best?' · המהיר':''}<br><small>${esc(x.via?'דרך '+x.via:'מסלול '+(j+1))}${x.jam?' · '+fmtKm(x.jam)+' בעומס':''}${x.toll?' · 💰 '+x.toll.names.join(', '):''}${x.closed?' · ⛔ קטע חסום':''}</small></button></li>`).join('')+(moreBusy?'<li class="more">מחפש מסלולים נוספים…</li>':'')};
+$('alts').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){optTapped=true;chooseRoute(+b.dataset.r)}});
+
+/* The free router usually answers with one or two routes. Ask it for more through points beside the middle of the
+   first one, and keep only routes that really are different and do not drive into a spur and back. */
+const samples=(coords,step)=>{const out=[];let at=0,next=0,prev=null;for(const c of coords){const ll=[c[1],c[0]];if(prev)at+=hav(prev,ll);prev=ll;if(at>=next){out.push({ll,at});next=at+step}}return out};
+const newShare=(r,list)=>{const p=samples(r.geometry.coordinates,400);return p.filter(x=>list.every(o=>lineDist(x.ll,o.geometry.coordinates)>300)).length/(p.length||1)};
+const doubled=r=>{const p=samples(r.geometry.coordinates,100);let n=0;for(let a=0;a<p.length;a++)for(let b=a+7;b<p.length;b++)if(Math.abs(p[b].ll[0]-p[a].ll[0])<.0004&&hav(p[a].ll,p[b].ll)<30){n++;break}return n*100};
+const viaPoints=(r,far)=>{const p=samples(r.geometry.coordinates,500),total=p[p.length-1].at,m=Math.floor(p.length/2),brg=bearing(p[Math.max(0,m-3)].ll,p[Math.min(p.length-1,m+3)].ll);
+ const d=Math.max(1500,Math.min(15000,total*.12));return(far?[d,2*d]:[d]).flatMap(k=>[1,-1].map(side=>offsetLL(p[m].ll,brg+90,side*k)))};
+const moreRoutes=async()=>{if(!opts.length||opts[0].traffic||optBlocked)return;const job=++moreJob,from=P.from.ll,to=P.to.ll,noToll=()=>avoidToll()&&opts.every(tollOf);
+ if(opts.length>=3&&!noToll())return;moreBusy=true;drawOpts();const best=Math.min(...opts.map(o=>o.duration)),base=doubled(opts[0]);
+ for(const via of viaPoints(opts[0],avoidToll())){if(job!==moreJob||(opts.length>=3&&!noToll()))break;await pause(1100);
+  let r;try{r=(await osrm([from,via,to]))[0]}catch(e){continue}if(job!==moreJob)break;
+  const free=noToll()&&!tollOf(r);if(r.duration>best*(free?1.8:1.35)||hitsBlock(r,blocks())||newShare(r,opts)<.3||doubled(r)>base+400)continue;
+  if(opts.length>=3){if(!free)continue;opts.splice(opts.indexOf(opts.filter((o,j)=>j!==optSel).pop()),1,r);optSel=Math.min(optSel,opts.length-1)}else opts.push(r);
+  if(free&&!optTapped){moreBusy=false;chooseRoute(opts.indexOf(r));moreBusy=true}drawOpts()}
+ if(job===moreJob){moreBusy=false;drawOpts()}};
 
 const tollSum=()=>RT.toll?`<span style="color:#9a6700">💰 אגרה אפשרית: ${esc(RT.toll.names.join(', '))} · <b>${fmtKm(RT.toll.m)}</b></span>`:'';
 const jamSum=()=>{const m=RT.jams.reduce((t,j)=>t+RT.cum[j.b]-RT.cum[j.a],0);return m?`<span style="color:${JAM_COLOR.heavy}"><b>${fmtKm(m)}</b> בעומס</span>`:''};
