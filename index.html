@@ -289,6 +289,7 @@ details.log{margin-top:6px;font-size:13px}details.log summary{cursor:pointer;min
    </div>
    <div class="side">
     <button class="gpsonly red" id="blockQuick">כביש חסום</button>
+    <button id="devGps" class="hidden">בטל GPS</button>
     <button id="recenter" class="hidden">חזרה לניווט</button>
     <button class="manual hidden" id="backTurn">לא עברתי את הפנייה</button>
     <button class="manual hidden" id="fixPos">תקן מיקום</button>
@@ -701,7 +702,14 @@ const onErr=e=>{if(e.code===1){gpsSet('off','אין הרשאת מיקום');stop
 const startGps=()=>{if(G.watch!==null||!$('oGps').checked)return;if(!navigator.geolocation||!window.isSecureContext){gpsSet('off','לא זמין כשהדף פתוח כקובץ');return}
  G.lastFixT=Date.now();gpsSet('suspect','ממתין למיקום…');try{G.watch=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){gpsSet('off','לא זמין')}};
 const stopGps=()=>{hideOff();G.offc=[];G.cont=false;endDev();if(G.watch!==null){try{navigator.geolocation.clearWatch(G.watch)}catch(e){}}G.watch=null;G.trusted=false;G.chain=[];if(G.mk){G.mk.remove();G.mk=null}};
-$('oGps').addEventListener('change',()=>{if($('oGps').checked)startGps();else{stopGps();gpsSet('off','')}});
+$('oGps').addEventListener('change',()=>{if($('oGps').checked)startGps();else{stopGps();gpsSet('off','')}devShow()});
+/* developers' version (?dev=1 in the address, remembered on this device until ?dev=0): a button that cuts the GPS, to try
+   the navigation the way it behaves without one */
+const devParam=typeof location!=='undefined'&&new URLSearchParams(location.search||'').get('dev');if(devParam==='1')store.set('dev',1);if(devParam==='0')store.set('dev',null);
+const devShow=()=>{$('devGps').classList.toggle('hidden',!store.get('dev'));$('devGps').textContent=$('oGps').checked?'בטל GPS':'החזר GPS'};
+const devToggle=()=>{const on=!$('oGps').checked;$('oGps').checked=on;if(on){startGps();gpsMode()}else{stopGps();G.trusted=false;G.cont=false;G.chain=[];hideOff();endDev();gpsSet('off','');gpsMode()}devShow();render()};
+$('devGps').addEventListener('click',devToggle);
+devShow();
 setInterval(()=>{if(G.watch!==null&&Date.now()-G.lastFixT>20000&&G.status!=='none'){G.trusted=false;G.cont=false;endDev();G.chain=[];G.offc=[];hideOff();gpsSet('none','לא התקבל מיקום 20 שניות')}},2000);
 /* rough sunrise and sunset in Israel by month (local hours, summer time included) */
 const SUN=[[6.7,17],[6.4,17.5],[6,17.8],[6.3,19.2],[5.8,19.5],[5.6,19.8],[5.8,19.8],[6.2,19.4],[6.5,18.7],[6.8,17.9],[6.3,16.8],[6.6,16.7]];
