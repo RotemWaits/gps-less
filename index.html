@@ -564,7 +564,7 @@ const drawOpts=()=>{const i=optSel;altLayer.clearLayers();$('alts').classList.to
  const info=opts.map(optInfo),best=Math.min(...info.map(x=>x.sec));
  opts.forEach((o,j)=>{if(j===i)return;const line=L.polyline(o.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#5f7490',weight:6,opacity:.75}).addTo(altLayer);
   line.on('click',e=>{L.DomEvent.stopPropagation(e);chooseRoute(j)});line.bringToBack()});
- $('alts').innerHTML=info.map((x,j)=>`<li><button data-r="${j}" class="${j===i?'sel':''}"><b>${Math.round(x.sec/60)} דק'</b> · ${fmtKm(x.m)}${x.sec===best?' · המהיר':''}<br><small>${esc(x.via?'דרך '+x.via:'מסלול '+(j+1))}${x.jam?' · '+fmtKm(x.jam)+' בעומס':''}${x.toll?' · 💰 '+x.toll.names.join(', '):''}${x.closed?' · ⛔ קטע חסום':''}</small></button></li>`).join('')+(moreBusy?'<li class="more">מחפש מסלולים נוספים…</li>':'')};
+ $('alts').innerHTML=info.map((x,j)=>`<li><button data-r="${j}" class="${j===i?'sel':''}"><b>${Math.round(x.sec/60)} דק'</b> · ${fmtKm(x.m)}${x.sec===best?' · המהיר':''}<br><small>${esc(x.via?'דרך '+x.via:'מסלול '+(j+1))}${x.jam?' · '+fmtKm(x.jam)+' בעומס':''}${x.toll?' · 💰 '+esc(x.toll.names.join(', ')):''}${x.closed?' · ⛔ קטע חסום':''}</small></button></li>`).join('')+(moreBusy?'<li class="more">מחפש מסלולים נוספים…</li>':'')};
 $('alts').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){optTapped=true;chooseRoute(+b.dataset.r)}});
 
 /* The free router usually answers with one or two routes. Ask it for more through points beside the middle of the
